@@ -24,6 +24,7 @@ export interface GameInfo {
 /** The day Color & Word joined the daily games (supabase/color_word.sql uses the same date). */
 export const COLORWORD_DAILY_FROM: DayKey = '2026-11-21'
 
+
 export const GAMES: Record<GameId, GameInfo> = {
   memory: {
     id: 'memory',

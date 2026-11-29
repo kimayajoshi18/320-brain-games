@@ -1,0 +1,211 @@
+/* ---------- Expression Equality (Number Game 2) ---------- */
+
+.expression-game {
+  align-items: center;
+}
+
+.expression-game > * {
+  width: 100%;
+  max-width: 880px;
+}
+
+.expression-status {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 20px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.expression-progress {
+  flex: 1;
+  height: 14px;
+  background: var(--grey-3);
+}
+
+.expression-progress span {
+  display: block;
+  height: 100%;
+  background: var(--red);
+  transition: width 0.2s ease-out;
+}
+
+.expression-prompt {
+  font-size: 22px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.expression-prompt b {
+  color: var(--ink);
+}
+
+.expression-card {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  max-height: 420px;
+  background: var(--paper);
+  border: var(--rule);
+  transition: border-color 0.12s;
+}
+
+.expression-card.is-right {
+  border-color: var(--stroop-green);
+}
+
+.expression-card.is-wrong {
+  border-color: var(--stroop-red);
+  animation: expression-shake 0.3s;
+}
+
+@keyframes expression-shake {
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+.expression-pair {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  animation: expression-in 0.15s ease-out;
+}
+
+@keyframes expression-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.expression-side {
+  font-size: clamp(36px, 8vw, 72px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  font-family: var(--mono);
+}
+
+.expression-vs {
+  font-size: clamp(28px, 6vw, 56px);
+  font-weight: 900;
+  color: var(--muted);
+}
+
+.expression-feedback {
+  position: absolute;
+  bottom: 16px;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.is-right .expression-feedback {
+  color: var(--stroop-green);
+}
+
+.is-wrong .expression-feedback {
+  color: var(--stroop-red);
+}
+
+.expression-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.expression-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 80px;
+  padding: 12px;
+  border: 4px solid var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 24px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.08s;
+}
+
+.expression-choice:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.expression-choice:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.expression-choice kbd {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-family: var(--font);
+  font-size: 14px;
+  opacity: 0.7;
+}
+
+.has-feedback .expression-choice:not(.is-chosen, .is-answer) {
+  opacity: 0.3;
+}
+
+.expression-choice.is-chosen,
+.expression-choice.is-answer {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 7px var(--red);
+}
+
+.expression-mark {
+  margin-right: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expression-card.is-wrong,
+  .expression-pair {
+    animation: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .expression-status {
+    gap: 10px;
+    font-size: 16px;
+  }
+
+  .expression-prompt {
+    font-size: 17px;
+  }
+
+  .expression-card {
+    min-height: 160px;
+  }
+
+  .expression-feedback {
+    bottom: 10px;
+    font-size: 18px;
+  }
+
+  .expression-choices {
+    gap: 10px;
+  }
+
+  .expression-choice {
+    min-height: 64px;
+    font-size: 20px;
+  }
+
+  .expression-choice kbd {
+    display: none;
+  }
+
+  .expression-pair {
+    gap: 14px;
+  }
+}

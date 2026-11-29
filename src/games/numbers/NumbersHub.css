@@ -1,0 +1,82 @@
+/* ---------- Numbers game picker ---------- */
+
+.numbers-hub {
+  align-items: center;
+  justify-content: center;
+}
+
+.numbers-hub-title {
+  font-size: 32px;
+  font-weight: 900;
+  text-align: center;
+}
+
+.numbers-hub-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  width: 100%;
+  max-width: 640px;
+}
+
+.numbers-hub-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 20px;
+  border: var(--rule);
+  background: var(--paper);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.08s;
+}
+
+.numbers-hub-card:hover {
+  transform: translateY(-3px);
+  background: var(--grey-1);
+}
+
+.numbers-hub-card:active {
+  transform: translateY(1px);
+}
+
+.numbers-hub-card b {
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.numbers-hub-desc {
+  font-size: 16px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.numbers-hub-icon {
+  width: 64px;
+  height: 64px;
+}
+
+.numbers-hub-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 760px) {
+  .numbers-hub-title {
+    font-size: 26px;
+  }
+
+  .numbers-hub-cards {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .numbers-hub-card {
+    padding: 24px 16px;
+  }
+
+  .numbers-hub-card b {
+    font-size: 20px;
+  }
+}
