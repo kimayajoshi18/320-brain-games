@@ -25,6 +25,7 @@ export function createGuestState(today: DayKey): AppState {
     bestStreak: 0,
     topScores: { memory: [], numbers: [], colors: [], colorword: [] },
     gamesPlayed: 0,
+    playsByGame: {},
     lastResult: null,
   }
 }
@@ -62,6 +63,7 @@ export function recordResult(state: AppState, result: GameResult): AppState {
     bestStreak,
     topScores,
     gamesPlayed: state.gamesPlayed + 1,
+    playsByGame: { ...state.playsByGame, [result.gameId]: timesPlayed(state, result.gameId) + 1 },
     lastResult: { result, newBest, daily },
   }
 }
@@ -164,6 +166,11 @@ export function weekCells(state: AppState): boolean[] {
   const monday = addDays(state.today, -weekdayIndex(state.today))
   const set = new Set(state.completedDays)
   return Array.from({ length: 7 }, (_, i) => set.has(addDays(monday, i)))
+}
+
+/** How many times the player has finished a game. */
+export function timesPlayed(state: AppState, gameId: GameId): number {
+  return state.playsByGame?.[gameId] ?? 0
 }
 
 export function bestResult(state: AppState, gameId: GameId): GameResult | undefined {
