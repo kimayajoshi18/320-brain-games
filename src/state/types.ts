@@ -16,7 +16,7 @@ export interface GameResult {
   /**
    * Game-specific numbers kept for history, saved in game_sessions.details next to `stats` and
    * `highlight`. Color & Word: correct, wrong, rounds, avgResponseMs. Memory: moves, wrongPairs, pairs, rounds (cleared).
-   * Numbers: blanks, wrongEntries, hints.
+   * Numbers: blanks, wrongEntries, hints. Colors: level, differences, shades.
    */
   details?: Record<string, number>
   /** Hints used and the seconds they added to the time. The points already include the penalty. */
@@ -65,6 +65,8 @@ export interface AppState {
   /** Up to three highest-scoring results per game. */
   topScores: Record<GameId, GameResult[]>
   gamesPlayed: number
+  /** Games finished, per game. Optional because state saved before it was added doesn't have it. */
+  playsByGame?: Partial<Record<GameId, number>>
   lastResult: LastResult | null
   /** Names of the achievements the database says this signed-in player has earned (a cache; absent until first loaded). */
   earnedAchievements?: string[]

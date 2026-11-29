@@ -27,17 +27,6 @@
   --grey-6: #ccc;
   --placeholder-text: #555;
 
-  /* Spot the Difference scenes: the background and the eight shape colors. */
-  --scene-bg: #f4f1ea;
-  --scene-red: #881c1c;
-  --scene-yellow: #d9a62e;
-  --scene-blue: #2f6d8c;
-  --scene-green: #3f8f5a;
-  --scene-coral: #e07a5f;
-  --scene-purple: #6c4f9e;
-  --scene-ink: #111111;
-  --scene-sky: #8fb8c9;
-
   /* Color & Word: the four ink colors, the text drawn on them as buttons, and the card behind the word. */
   --stroop-red: #d32f2f;
   --stroop-blue: #1e63c4;
@@ -91,16 +80,6 @@
   --grey-5: #8a8a8a;
   --grey-6: #4a4a4a;
   --placeholder-text: #a6a6a6;
-
-  --scene-bg: #262420;
-  --scene-red: #d64545;
-  --scene-yellow: #e0b040;
-  --scene-blue: #2f76a3;
-  --scene-green: #4fa86c;
-  --scene-coral: #f4a08a;
-  --scene-purple: #9b7fd4;
-  --scene-ink: #f2efe8;
-  --scene-sky: #8ccbe8;
 
   --stroop-red: #ef5350;
   --stroop-blue: #5b9cf5;
