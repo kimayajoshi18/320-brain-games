@@ -17,7 +17,7 @@ export default function App() {
           <Route path="/" element={<Landing />} />
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/home" element={<Home />} />
-          <Route path="/play/:gameId" element={<Play />} />
+          <Route path="/play/:gameId/*" element={<Play />} />
           <Route path="/results" element={<Results />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/friends" element={<Friends />} />
