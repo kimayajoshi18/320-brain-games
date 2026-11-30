@@ -6,6 +6,7 @@ import ExpressionGame from '../games/expressions/ExpressionGame.tsx'
 import MemoryGame from '../games/memory/MemoryGame.tsx'
 import NumbersGame from '../games/numbers/NumbersGame.tsx'
 import NumbersHub from '../games/numbers/NumbersHub.tsx'
+import SymbolsGame from '../games/symbols/SymbolsGame.tsx'
 import GamePlaceholder from '../games/GamePlaceholder.tsx'
 
 export default function Play() {
@@ -19,5 +20,6 @@ export default function Play() {
     return <NumbersHub />
   }
   if (gameId === 'colorword') return <ColorWordGame />
+  if (gameId === 'symbols') return <SymbolsGame />
   return <GamePlaceholder key={gameId} gameId={gameId} />
 }
