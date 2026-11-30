@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { COLORWORD_DAILY_FROM, dailyGames, GAME_IDS, SYMBOLS_DAILY_FROM, type GameId } from '../data/games.ts'
 import { addDays } from '../lib/date.ts'
-import { createGuestState, currentStreak, dailyCount, dailyDoneCount, rebuildFromResults, recordResult } from './store.ts'
+import { createGuestState, currentStreak, dailyCount, dailyDoneCount, rebuildFromResults, recordResult, timesPlayed } from './store.ts'
 import type { GameResult } from './types.ts'
 
 const Today = '2026-11-23'
@@ -125,5 +125,29 @@ describe ('currentStreak', ()=>{
     it('streak resets if a day is missed', ()=>{
         const st = {...createGuestState('2026-11-03'), completedDays: ['2026-10-31', '2026-11-02']}
         expect(currentStreak(st)).toBe(1)
+    })
+})
+
+describe('timesPlayed', ()=>{
+    it('counts every finished game, per game, including practice rounds', ()=>{
+        let st = createGuestState(Today)
+        st = recordResult(st, result('colors'))
+        st = recordResult(st, result('colors'))
+        st = recordResult(st, result('memory'))
+        expect(timesPlayed(st, 'colors')).toBe(2)
+        expect(timesPlayed(st, 'memory')).toBe(1)
+        expect(timesPlayed(st, 'numbers')).toBe(0)
+    })
+
+    it('starts from zero for state saved before games were counted', ()=>{
+        const saved = {...createGuestState(Today), playsByGame: undefined}
+        expect(timesPlayed(saved, 'colors')).toBe(0)
+        expect(timesPlayed(recordResult(saved, result('colors')), 'colors')).toBe(1)
+    })
+
+    it('is counted again when progress is rebuilt from saved games', ()=>{
+        const results = [result('colors'), result('colors'), result('numbers')]
+        const st = rebuildFromResults(createGuestState(Today), results)
+        expect(st.playsByGame).toEqual({colors: 2, numbers: 1})
     })
 })
