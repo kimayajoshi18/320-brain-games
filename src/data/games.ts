@@ -41,7 +41,7 @@ export const GAMES: Record<GameId, GameInfo> = {
     name: 'Numbers',
     title: 'Numbers',
     trains: 'Thinking with numbers',
-    why: 'Number puzzles make you hold and update numbers in your head, which is a working memory skill.',
+    why: 'Mental arithmetic leans on working memory, because you keep numbers in mind and update them as you solve. This game gives that skill daily practice. (Han, Yang, Lin & Yen, 2016, Frontiers in Psychology)',
     playable: true,
   },
   colors: {
