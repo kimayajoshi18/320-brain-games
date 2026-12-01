@@ -56,8 +56,7 @@ export default function Home() {
                   </div>
                   <b>
                     {s.kind === 'done' && '✓ '}
-                    <span className="title-desktop">{GAMES[id].name}</span>
-                    <span className="title-mobile">{s.kind === 'done' ? GAMES[id].name : GAMES[id].title}</span>
+                    {GAMES[id].name}
                   </b>
                   {s.kind === 'next' ? (
                     <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate(`/play/${id}`)}>

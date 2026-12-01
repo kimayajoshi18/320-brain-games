@@ -22,7 +22,7 @@ const GUEST_KEY = 'puzzlr:guest'
 function read(storage: Storage, key: string): AppState | null {
   try {
     const raw = storage.getItem(key)
-    return raw ? (JSON.parse(raw) as AppState) : null
+    return raw ? store.withDefaults(JSON.parse(raw) as AppState, todayKey()) : null
   } catch {
     return null
   }

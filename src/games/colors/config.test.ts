@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LEVELS, levelForPlays, levelProblems, PALETTE, PLAYS_PER_LEVEL, radiusRange, shadeCount, type Level } from './config.ts'
+import { BACKGROUND, LEVELS, levelForPlays, levelProblems, PALETTE, PLAYS_PER_LEVEL, radiusRange, shadeCount, type Level } from './config.ts'
 import { SHAPE_KIND_NAMES } from './shapes.ts'
 
 const level = (changes: Partial<Level>): Level => ({ ...LEVELS[0], ...changes })
@@ -73,6 +73,31 @@ describe('PALETTE', () => {
     for (const c of PALETTE) {
       expect(c.light).toMatch(/^#[0-9a-f]{6}$/)
       expect(c.dark).toMatch(/^#[0-9a-f]{6}$/)
+    }
+  })
+})
+
+describe('PALETTE for colorblind players', () => {
+  const lum = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const v = parseInt(hex.slice(i, i + 2), 16) / 255
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const contrast = (a: string, b: string) => {
+    const [x, y] = [lum(a), lum(b)]
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+  }
+
+  it('has eight colors', () => {
+    expect(PALETTE).toHaveLength(8)
+  })
+
+  it('stands out from the background in both themes', () => {
+    for (const c of PALETTE) {
+      expect(contrast(c.light, BACKGROUND.light), c.name).toBeGreaterThanOrEqual(2.9)
+      expect(contrast(c.dark, BACKGROUND.dark), c.name).toBeGreaterThanOrEqual(3.5)
     }
   })
 })

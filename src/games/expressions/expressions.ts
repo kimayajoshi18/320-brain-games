@@ -58,26 +58,37 @@ function makeUnequalPair(rand: ReturnType<typeof createRandom>, ops: Op[]): [Exp
   return [left, right]
 }
 
+/** The same expression, or the same one with the operands swapped for + and ×. */
+function sameExpression(x: Expression, y: Expression): boolean {
+  if (x.op !== y.op) return false
+  if (x.a === y.a && x.b === y.b) return true
+  return (x.op === '+' || x.op === '×') && x.a === y.b && x.b === y.a
+}
+
+// Every block allows +, so this pair is always a valid fallback.
+const FALLBACK_EQUAL: [Expression, Expression] = [
+  { a: 3, op: '+', b: 4, value: 7 },
+  { a: 5, op: '+', b: 2, value: 7 },
+]
+
 function makeEqualPair(rand: ReturnType<typeof createRandom>, ops: Op[]): [Expression, Expression] {
-  const left = makeExpression(rand, ops)
-  let right: Expression
-  let attempts = 0
-  do {
-    right = makeExpression(rand, ops)
-    attempts++
-    if (attempts > 50) {
-      right = { ...left, a: left.a, op: left.op, b: left.b, value: left.value }
-      break
+  for (let tries = 0; tries < 200; tries++) {
+    const left = makeExpression(rand, ops)
+    for (let attempts = 0; attempts < 50; attempts++) {
+      const right = makeExpression(rand, ops)
+      if (right.value === left.value && !sameExpression(left, right)) return [left, right]
     }
-  } while (right.value !== left.value || (right.a === left.a && right.op === left.op && right.b === left.b))
-  return [left, right]
+  }
+  return FALLBACK_EQUAL
 }
 
 export function createRounds(seed: string): Round[] {
   const rand = createRandom(seed)
   const rounds: Round[] = []
-  for (const ops of OPS_PER_BLOCK) {
-    const equalCount = rand.int(2, 3)
+  // Two blocks get 2 equal pairs and two get 3, in a random order, so exactly half the rounds are equal.
+  const equalCounts = rand.shuffle(OPS_PER_BLOCK.map((_, i) => (i % 2 === 0 ? 2 : 3)))
+  for (const [block, ops] of OPS_PER_BLOCK.entries()) {
+    const equalCount = equalCounts[block]
     const kinds = rand.shuffle(Array.from({ length: BLOCK_SIZE }, (_, i) => i < equalCount))
     for (const isEqual of kinds) {
       const [left, right] = isEqual ? makeEqualPair(rand, ops) : makeUnequalPair(rand, ops)

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { COLORWORD_DAILY_FROM, dailyGames, GAME_IDS, SYMBOLS_DAILY_FROM, type GameId } from '../data/games.ts'
 import { addDays } from '../lib/date.ts'
-import { createGuestState, currentStreak, dailyCount, dailyDoneCount, rebuildFromResults, recordResult, timesPlayed } from './store.ts'
+import { createGuestState, currentStreak, dailyCount, dailyDoneCount, rebuildFromResults, recordResult, timesPlayed, withDefaults } from './store.ts'
 import type { GameResult } from './types.ts'
 
 const Today = '2026-11-23'
@@ -149,5 +149,21 @@ describe('timesPlayed', ()=>{
         const results = [result('colors'), result('colors'), result('numbers')]
         const st = rebuildFromResults(createGuestState(Today), results)
         expect(st.playsByGame).toEqual({colors: 2, numbers: 1})
+    })
+})
+
+describe('state saved by an older version', ()=>{
+    it('gets every game added to it, so a newer game can be recorded', ()=>{
+        const old = createGuestState(Today)
+        const saved = {...old, topScores: {memory: [], numbers: [], colors: []}} as unknown as typeof old
+        const st = withDefaults(saved, Today)
+        expect(Object.keys(st.topScores).sort()).toEqual([...GAME_IDS].sort())
+        expect(recordResult(st, result('symbols', 300)).topScores.symbols[0].points).toBe(300)
+    })
+
+    it('does not crash on a game missing from the saved scores', ()=>{
+        const old = createGuestState(Today)
+        const saved = {...old, topScores: {memory: [], numbers: [], colors: []}} as unknown as typeof old
+        expect(recordResult(saved, result('symbols', 300)).topScores.symbols[0].points).toBe(300)
     })
 })

@@ -20,16 +20,20 @@ export interface ThemedColor {
 
 export const BACKGROUND: ThemedColor = { light: '#f4f1ea', dark: '#262420' }
 
-/** The shape colors. Each needs a light-theme and a dark-theme value. */
+/**
+ * The shape colors, from the Okabe-Ito set that stays distinct for most kinds of color blindness.
+ * Black is a grey here, since black has no usable value on the dark theme. Each color has a
+ * light-theme and a dark-theme value that both keep their contrast with BACKGROUND.
+ */
 export const PALETTE = [
-  { name: 'red', light: '#881c1c', dark: '#d64545' },
-  { name: 'yellow', light: '#d9a62e', dark: '#e0b040' },
-  { name: 'blue', light: '#2f6d8c', dark: '#2f76a3' },
-  { name: 'green', light: '#3f8f5a', dark: '#4fa86c' },
-  { name: 'coral', light: '#e07a5f', dark: '#f4a08a' },
-  { name: 'purple', light: '#6c4f9e', dark: '#9b7fd4' },
-  { name: 'ink', light: '#111111', dark: '#f2efe8' },
-  { name: 'sky', light: '#8fb8c9', dark: '#8ccbe8' },
+  { name: 'grey', light: '#767676', dark: '#c4c4c4' },
+  { name: 'orange', light: '#b36b00', dark: '#f0a020' },
+  { name: 'sky blue', light: '#2a85b8', dark: '#6cc0f0' },
+  { name: 'green', light: '#00694d', dark: '#2a9d78' },
+  { name: 'yellow', light: '#968a00', dark: '#f0e442' },
+  { name: 'blue', light: '#0a4f8a', dark: '#3d82d0' },
+  { name: 'vermillion', light: '#a8400a', dark: '#e0561a' },
+  { name: 'purple', light: '#8f3f7b', dark: '#d28ec0' },
 ] as const satisfies readonly (ThemedColor & { name: string })[]
 
 export type ColorName = (typeof PALETTE)[number]['name']
@@ -59,6 +63,12 @@ export const LEVELS: readonly Level[] = [
   { cols: 6, rows: 5, emptyChance: 0.12, differences: 7, shadeShare: 0.7, shadeAmount: 0.25 },
   { cols: 7, rows: 5, emptyChance: 0.12, differences: 8, shadeShare: 1, shadeAmount: 0.2 },
 ]
+
+/**
+ * A color change must differ in perceived brightness (0–1, see brightness() in color.ts) by at
+ * least this much in both themes, so it can be told apart without seeing hue.
+ */
+export const MIN_BRIGHTNESS_GAP = 0.12
 
 /** Colors rounds a player finishes before moving up a level. */
 export const PLAYS_PER_LEVEL = 3

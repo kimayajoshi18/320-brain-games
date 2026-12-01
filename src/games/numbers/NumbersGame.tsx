@@ -6,7 +6,7 @@ import { HINT_PENALTY_SECONDS, MISTAKE_PENALTY_SECONDS, numbersPoints } from '..
 import { useAppState } from '../../state/context.ts'
 import ExitLink from '../ExitLink.tsx'
 import GameTimer, { type Penalty } from '../GameTimer.tsx'
-import { gameHeading } from '../heading.ts'
+import { gameHeading, NUMBER_GRID } from '../heading.ts'
 import NumberGrid from './NumberGrid.tsx'
 import { BLANK_COUNT, createPuzzle, hintEquation, isCorrect, type Equation } from './puzzle.ts'
 import '../game.css'
@@ -18,7 +18,7 @@ export default function NumbersGame() {
 
   // Everyone gets the same daily puzzle; practice rounds get a fresh one each time.
   const [setup] = useState(() => {
-    const heading = gameHeading(state, 'numbers')
+    const heading = gameHeading(state, 'numbers', NUMBER_GRID)
     const seed = heading.daily ? `numbers:${state.today}` : `numbers:${state.today}:${state.gamesPlayed}`
     return { heading, puzzle: createPuzzle(seed) }
   })
@@ -129,6 +129,7 @@ export default function NumbersGame() {
       />
 
       <main className="game-body">
+        <p className="game-instruction">Fill in each blank with a number, then press Enter to submit it.</p>
         <NumberGrid
           puzzle={puzzle}
           drafts={drafts}

@@ -125,9 +125,9 @@
   justify-content: center;
   min-height: 80px;
   padding: 12px;
-  border: 4px solid var(--ink);
-  background: var(--ink);
-  color: var(--on-ink);
+  border: 4px solid var(--choice);
+  background: var(--choice);
+  color: var(--on-stroop);
   font-size: 24px;
   font-weight: 800;
   cursor: pointer;
@@ -158,8 +158,17 @@
 
 .expression-choice.is-chosen,
 .expression-choice.is-answer {
-  border-color: var(--red);
-  box-shadow: 0 0 0 3px var(--paper), 0 0 0 7px var(--red);
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 7px var(--ink);
+}
+
+.choice-equal {
+  --choice: var(--stroop-blue);
+}
+
+.choice-notequal {
+  --choice: var(--stroop-yellow);
+  color: var(--on-stroop-yellow);
 }
 
 .expression-mark {

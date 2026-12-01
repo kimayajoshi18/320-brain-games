@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { LEVELS, MIN_UNCHANGED_SHAPES, radiusRange, SCENE, shadeCount, type Level } from './config.ts'
+import { brightnessGap, changeCandidates, resolveColor } from './color.ts'
+import { COLOR_NAMES, LEVELS, MIN_BRIGHTNESS_GAP, MIN_UNCHANGED_SHAPES, radiusRange, SCENE, shadeCount, type Level } from './config.ts'
 import { createPuzzle, differenceAt, scoreFor, shadeDifferenceCount, shapesForScene } from './puzzle.ts'
 
 const levelNumbers = LEVELS.map((_, i) => i + 1)
@@ -151,5 +152,37 @@ describe('scoreFor', () => {
     expect(scoreFor(60)).toBe(930)
     expect(scoreFor(90)).toBe(750)
     expect(scoreFor(300)).toBe(750)
+  })
+})
+
+describe('color changes for colorblind players', () => {
+  it('differ in brightness by the minimum gap, for every level and many seeds', () => {
+    const manySeeds = Array.from({ length: 300 }, (_, i) => `gap-${i}`)
+    let checked = 0
+    for (const level of levelNumbers) {
+      for (const seed of manySeeds) {
+        const pzl = createPuzzle(seed, level)
+        for (const [id, color] of pzl.differences) {
+          if (color.shade) continue
+          expect(brightnessGap(pzl.shapes[id].color.name, color.name)).toBeGreaterThanOrEqual(MIN_BRIGHTNESS_GAP)
+          checked++
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(1000)
+  })
+
+  it('swaps only between colors that look clearly different in both themes', () => {
+    const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+    const dist = (a: string, b: string) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]))
+    for (const from of COLOR_NAMES) {
+      const found = changeCandidates(from, COLOR_NAMES, MIN_BRIGHTNESS_GAP)
+      expect(found.length).toBeGreaterThan(0)
+      for (const to of found) {
+        for (const theme of ['light', 'dark'] as const) {
+          expect(dist(resolveColor({ name: from }, theme), resolveColor({ name: to }, theme)), `${from} to ${to}`).toBeGreaterThanOrEqual(60)
+        }
+      }
+    }
   })
 })

@@ -120,6 +120,7 @@ export default function ColorGame() {
       />
 
       <main className="game-body">
+        <p className="game-instruction">Find the {count} differences. Click them on the right picture.</p>
         <div className="scenes">
           {(['a', 'b'] as const).map((scene) => (
             <Scene
