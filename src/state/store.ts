@@ -30,6 +30,17 @@ export function createGuestState(today: DayKey): AppState {
   }
 }
 
+/** Fills in anything a state saved by an older version of the app lacks, such as a game added since. */
+export function withDefaults(saved: AppState, today: DayKey): AppState {
+  const base = createGuestState(today)
+  return {
+    ...base,
+    ...saved,
+    onboarding: { ...base.onboarding, ...saved.onboarding },
+    topScores: { ...base.topScores, ...saved.topScores },
+  }
+}
+
 /** Moves the state onto a new calendar day, clearing yesterday's games. */
 export function rollToDay(state: AppState, today: DayKey): AppState {
   if (state.today === today) return state
@@ -39,7 +50,7 @@ export function rollToDay(state: AppState, today: DayKey): AppState {
 export function recordResult(state: AppState, result: GameResult): AppState {
   // A game counts toward the day the first time it is played, if it's one of that day's games.
   const daily = !state.todayResults[result.gameId] && dailyGames(state.today).includes(result.gameId)
-  const previous = state.topScores[result.gameId]
+  const previous = state.topScores[result.gameId] ?? []
   const newBest = previous.length === 0 || result.points > previous[0].points
   const topScores = {
     ...state.topScores,

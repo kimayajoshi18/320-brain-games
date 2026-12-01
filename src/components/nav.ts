@@ -9,5 +9,5 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/home', label: 'Today', short: 'Today' },
   { to: '/path', label: 'Path', short: 'Path' },
   { to: '/friends', label: 'Friends', short: 'Friends' },
-  { to: '/profile', label: 'Profile', short: 'Me' },
+  { to: '/profile', label: 'Profile', short: 'Profile' },
 ]

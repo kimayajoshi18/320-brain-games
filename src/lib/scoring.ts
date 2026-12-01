@@ -44,7 +44,7 @@ export function numbersPoints({ seconds, wrongEntries = 0, hints = 0 }: Round & 
   return points({ seconds, mistakes: wrongEntries, hints })
 }
 
-/** Color & Word: every round answered, wrong answers are the mistakes. */
+/** Color Word: every round answered, wrong answers are the mistakes. */
 export function colorWordPoints({ seconds, wrongAnswers = 0 }: Round & { wrongAnswers?: number }): number {
   return points({ seconds, mistakes: wrongAnswers })
 }

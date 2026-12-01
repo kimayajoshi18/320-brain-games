@@ -15,7 +15,7 @@ export interface GameResult {
   playedAt: DayKey
   /**
    * Game-specific numbers kept for history, saved in game_sessions.details next to `stats` and
-   * `highlight`. Color & Word: correct, wrong, rounds, avgResponseMs. Memory: moves, wrongPairs, pairs, rounds (cleared).
+   * `highlight`. Color Word: correct, wrong, rounds, avgResponseMs. Memory: moves, wrongPairs, pairs, rounds (cleared).
    * Numbers: blanks, wrongEntries, hints. Colors: level, differences, shades.
    */
   details?: Record<string, number>

@@ -84,6 +84,6 @@ describe('Results', () => {
 
     await user.click(screen.getByRole('button', { name: 'Share' }))
     expect(await screen.findByText('Copied to clipboard')).toBeInTheDocument()
-    expect(await navigator.clipboard.readText()).toContain('I scored 930 points in Spot The Difference')
+    expect(await navigator.clipboard.readText()).toContain('I scored 930 points in Colors')
   })
 })

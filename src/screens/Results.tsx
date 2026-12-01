@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router'
 import TaskHeader from '../components/TaskHeader.tsx'
 import { GAMES } from '../data/games.ts'
 import { formatNumber, plural } from '../lib/format.ts'
+import { variantName } from '../games/heading.ts'
 import { useAppState } from '../state/context.ts'
 import { currentStreak, dailyCount, dailyDoneCount, nextDailyGame } from '../state/store.ts'
 import type { GameResult } from '../state/types.ts'
@@ -21,6 +22,7 @@ export default function Results() {
 
   const { result, newBest, daily } = last
   const game = GAMES[result.gameId]
+  const gameName = variantName(result) ?? game.name
   const done = dailyDoneCount(state)
   const total = dailyCount(state)
   const next = nextDailyGame(state)
@@ -29,7 +31,7 @@ export default function Results() {
   const signedIn = state.account.kind === 'google'
 
   const share = async () => {
-    const text = `I scored ${formatNumber(result.points)} points in ${game.title} on Puzzlr today.`
+    const text = `I scored ${formatNumber(result.points)} points in ${gameName} on Puzzlr today.`
     const url = window.location.origin
     try {
       if (navigator.share) {
@@ -51,7 +53,7 @@ export default function Results() {
             ✕<span className="long"> Close</span>
           </Link>
         }
-        title={`${game.name} · done`}
+        title={`${gameName} · done`}
         right={<span className="long">{daily ? `${done} of ${total} today` : 'Practice'}</span>}
       />
 
