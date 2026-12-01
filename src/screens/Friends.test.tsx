@@ -153,6 +153,29 @@ describe('Adding and inviting friends', () => {
     expect(screen.getAllByRole('status')[0]).toHaveTextContent('Request sent')
   })
 
+  it('trims and lowercases the email before sending it', async () => {
+    const user = userEvent.setup()
+    showFriends()
+
+    await user.type(emailBox(), '  Grace@Example.COM ')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    expect(api.addFriendByEmail).toHaveBeenCalledWith('grace@example.com')
+  })
+
+  it('asks for a valid email and does not send anything when the format is wrong', async () => {
+    const user = userEvent.setup()
+    showFriends()
+
+    for (const bad of ['notanemail', 'grace@', 'grace@example']) {
+      await user.clear(emailBox())
+      await user.type(emailBox(), bad)
+      await user.click(screen.getByRole('button', { name: 'Add' }))
+      expect(screen.getAllByRole('status')[0]).toHaveTextContent('Enter a valid email address')
+    }
+    expect(api.addFriendByEmail).not.toHaveBeenCalled()
+    expect(emailBox()).toHaveValue('grace@example')
+  })
+
   it('does nothing for an empty email', async () => {
     const user = userEvent.setup()
     showFriends()
