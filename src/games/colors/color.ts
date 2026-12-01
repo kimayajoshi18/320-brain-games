@@ -45,3 +45,22 @@ export function resolveColor(color: SceneColor, theme: Theme): string {
   if (!color.shade) return base
   return mix(base, brightness(base) < 0.5 ? '#ffffff' : '#000000', color.shade)
 }
+
+/** How far apart two palette colors are in brightness: the smaller of the gaps in the two themes. */
+export function brightnessGap(a: ColorName, b: ColorName): number {
+  const [x, y] = [BY_NAME.get(a), BY_NAME.get(b)]
+  if (!x || !y) throw new Error(`Unknown scene color: ${!x ? a : b}`)
+  return Math.min(Math.abs(brightness(x.light) - brightness(y.light)), Math.abs(brightness(x.dark) - brightness(y.dark)))
+}
+
+/**
+ * The colors a shape can change to: every other color that differs enough in brightness. If none
+ * does, the one that comes closest.
+ */
+export function changeCandidates(from: ColorName, names: readonly ColorName[], minGap: number): ColorName[] {
+  const others = names.filter((n) => n !== from)
+  const clear = others.filter((n) => brightnessGap(from, n) >= minGap)
+  if (clear.length) return clear
+  const best = Math.max(...others.map((n) => brightnessGap(from, n)))
+  return others.filter((n) => brightnessGap(from, n) === best)
+}

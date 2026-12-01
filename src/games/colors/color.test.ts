@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { brightness, mix, resolveColor } from './color.ts'
-import { LEVELS, PALETTE, type ColorName } from './config.ts'
+import { brightness, brightnessGap, changeCandidates, mix, resolveColor } from './color.ts'
+import { COLOR_NAMES, LEVELS, MIN_BRIGHTNESS_GAP, PALETTE, type ColorName } from './config.ts'
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
 /** Sum of the channel differences between two #rrggbb colors. */
@@ -29,15 +29,15 @@ describe('brightness', () => {
 
 describe('resolveColor', () => {
   it('uses the palette value for the theme', () => {
-    expect(resolveColor({ name: 'red' }, 'light')).toBe('#881c1c')
-    expect(resolveColor({ name: 'red' }, 'dark')).toBe('#d64545')
+    expect(resolveColor({ name: 'vermillion' }, 'light')).toBe('#a8400a')
+    expect(resolveColor({ name: 'vermillion' }, 'dark')).toBe('#e0561a')
   })
 
   it('lightens dark colors and darkens light ones', () => {
-    const lightInk = resolveColor({ name: 'ink', shade: 0.3 }, 'light')
-    const darkInk = resolveColor({ name: 'ink', shade: 0.3 }, 'dark')
-    expect(brightness(lightInk)).toBeGreaterThan(brightness('#111111'))
-    expect(brightness(darkInk)).toBeLessThan(brightness('#f2efe8'))
+    const lightGrey = resolveColor({ name: 'grey', shade: 0.3 }, 'light')
+    const darkGrey = resolveColor({ name: 'grey', shade: 0.3 }, 'dark')
+    expect(brightness(lightGrey)).toBeGreaterThan(brightness('#767676'))
+    expect(brightness(darkGrey)).toBeLessThan(brightness('#c4c4c4'))
   })
 
   it('makes even the subtlest shade visibly different from the color, in both themes', () => {
@@ -52,5 +52,32 @@ describe('resolveColor', () => {
 
   it('throws for a color that is not in the palette', () => {
     expect(() => resolveColor({ name: 'mauve' as ColorName }, 'light')).toThrow(/Unknown scene color/)
+  })
+})
+
+describe('brightnessGap and changeCandidates', () => {
+  it('measures the smaller brightness gap of the two themes', () => {
+    expect(brightnessGap('grey', 'grey')).toBe(0)
+    expect(brightnessGap('green', 'yellow')).toBeCloseTo(
+      Math.min(
+        Math.abs(brightness('#00694d') - brightness('#968a00')),
+        Math.abs(brightness('#2a9d78') - brightness('#f0e442')),
+      ),
+    )
+  })
+
+  it('leaves out the color itself and colors too close in brightness', () => {
+    for (const from of COLOR_NAMES) {
+      const found = changeCandidates(from, COLOR_NAMES, MIN_BRIGHTNESS_GAP)
+      expect(found).not.toContain(from)
+      for (const n of found) expect(brightnessGap(from, n)).toBeGreaterThanOrEqual(MIN_BRIGHTNESS_GAP)
+    }
+  })
+
+  it('falls back to the closest match when nothing meets the gap', () => {
+    const found = changeCandidates('grey', COLOR_NAMES, 5)
+    expect(found.length).toBeGreaterThan(0)
+    const best = Math.max(...COLOR_NAMES.filter((n) => n !== 'grey').map((n) => brightnessGap('grey', n)))
+    for (const n of found) expect(brightnessGap('grey', n)).toBe(best)
   })
 })

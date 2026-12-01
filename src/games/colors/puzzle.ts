@@ -1,10 +1,11 @@
 import { createRandom } from '../../lib/random.ts'
 import { colorsPoints } from '../../lib/scoring.ts'
-import type { SceneColor } from './color.ts'
+import { changeCandidates, type SceneColor } from './color.ts'
 import {
   COLOR_NAMES,
   LEVELS,
   levelProblems,
+  MIN_BRIGHTNESS_GAP,
   MIN_UNCHANGED_SHAPES,
   radiusRange,
   SCENE,
@@ -99,7 +100,7 @@ export function createPuzzle(seed: string, level = 1, levels: readonly Level[] =
       const color: SceneColor =
         i < shades
           ? { name: shape.color.name, shade: settings.shadeAmount }
-          : { name: rand.pick(COLOR_NAMES.filter((name) => name !== shape.color.name)) }
+          : { name: rand.pick(changeCandidates(shape.color.name, COLOR_NAMES, MIN_BRIGHTNESS_GAP)) }
       differences.set(shape.id, color)
     })
 
