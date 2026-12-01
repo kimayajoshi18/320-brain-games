@@ -1,6 +1,6 @@
 import { createRandom } from '../../lib/random.ts'
 
-// Color & Word (the Stroop test): a color name is shown in some ink color, and the player
+// Color Word (the Stroop test): a color name is shown in some ink color, and the player
 // picks the ink color, not the word.
 
 export const INKS = ['red', 'blue', 'green', 'yellow'] as const

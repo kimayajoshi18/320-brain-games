@@ -41,7 +41,7 @@ describe('SymbolsGame', () => {
       expect(pairs[i]).toHaveTextContent(String(p.number))
     })
     expect(screen.getByText('Round 1 of 4 · 3 pairs')).toBeInTheDocument()
-    expect(screen.getByText('Practice · Symbol Recall')).toBeInTheDocument()
+    expect(screen.getAllByText('Practice · Symbols').length).toBeGreaterThan(0)
   })
 
   it('hides the pairs behind an odd-or-even task, then asks for each symbol', () => {

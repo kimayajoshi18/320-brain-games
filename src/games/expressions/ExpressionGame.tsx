@@ -6,6 +6,7 @@ import { MISTAKE_PENALTY_SECONDS, numbersPoints } from '../../lib/scoring.ts'
 import { useAppState } from '../../state/context.ts'
 import ExitLink from '../ExitLink.tsx'
 import GameTimer, { type Penalty } from '../GameTimer.tsx'
+import { EXPRESSION_EQUALITY, gameHeading } from '../heading.ts'
 import { createRounds, formatExpression, ROUND_COUNT, summarize, type Answer } from './expressions.ts'
 import '../game.css'
 import './ExpressionGame.css'
@@ -34,7 +35,7 @@ export default function ExpressionGame() {
   const navigate = useNavigate()
 
   const [setup] = useState(() => {
-    const heading = { daily: false, long: 'Practice · Expression Equality', short: 'Practice · Equal?' }
+    const heading = gameHeading(state, 'numbers', EXPRESSION_EQUALITY)
     const seed = `expressions:${state.today}:${state.gamesPlayed}`
     return { heading, rounds: createRounds(seed) }
   })
@@ -182,7 +183,7 @@ export default function ExpressionGame() {
 
         <div className={`expression-choices${feedback ? ' has-feedback' : ''}`} role="group" aria-label="Your answer">
           {CHOICES.map((choice) => {
-            const classes = ['expression-choice']
+            const classes = ['expression-choice', `choice-${choice}`]
             let mark = ''
             if (feedback) {
               const isCorrectAnswer = (choice === 'equal') === round.equal
