@@ -37,7 +37,7 @@ export default function Landing() {
           ))}
         </div>
         <h1 className="landing-title">Train your brain. Four games a day.</h1>
-        <p className="landing-sub">Free. No ads. No sign-up needed. Works offline.</p>
+        <p className="landing-sub">Free. No ads. No sign-up needed. Scores save even if you lose connection.</p>
         <div className="landing-actions">
           <button type="button" className="btn btn-primary" onClick={() => navigate('/onboarding')}>
             Play as guest
