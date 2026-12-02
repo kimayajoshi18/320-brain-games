@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router'
 import { describe, expect, it } from 'vitest'
-import { GAME_IDS } from '../data/games.ts'
+import { dailyGames } from '../data/games.ts'
 import { createGuestState, recordResult } from '../state/store.ts'
 import type { AppState } from '../state/types.ts'
 import { makeResult, signedInState, TODAY } from '../test/fixtures.ts'
@@ -33,7 +33,7 @@ describe('Results', () => {
 
     expect(screen.getByRole('heading', { name: '930 points' })).toBeInTheDocument()
     expect(screen.getByText('New personal best')).toBeInTheDocument()
-    expect(screen.getByText('1 of 3 today')).toBeInTheDocument()
+    expect(screen.getByText('1 of 4 today')).toBeInTheDocument()
     expect(screen.getAllByText('5/5 found').length).toBeGreaterThan(0)
   })
 
@@ -45,13 +45,13 @@ describe('Results', () => {
     expect(screen.getByText('Play screen')).toBeInTheDocument()
   })
 
-  it('shows the streak and a way back home once all three games are done', async () => {
+  it('shows the streak and a way back home once all the daily games are done', async () => {
     const user = userEvent.setup()
     let state = createGuestState(TODAY)
-    for (const id of GAME_IDS) state = recordResult(state, makeResult(id))
+    for (const id of dailyGames(TODAY)) state = recordResult(state, makeResult(id))
     renderResults(state)
 
-    expect(screen.getByText(/All three done/)).toHaveTextContent('Your streak is now 1 day.')
+    expect(screen.getByText(/All 4 done/)).toHaveTextContent('Your streak is now 1 day.')
     expect(screen.queryByRole('button', { name: 'Next game' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Back to today' }))
@@ -84,6 +84,6 @@ describe('Results', () => {
 
     await user.click(screen.getByRole('button', { name: 'Share' }))
     expect(await screen.findByText('Copied to clipboard')).toBeInTheDocument()
-    expect(await navigator.clipboard.readText()).toContain('I scored 930 points in Spot The Difference')
+    expect(await navigator.clipboard.readText()).toContain('I scored 930 points in Colors')
   })
 })

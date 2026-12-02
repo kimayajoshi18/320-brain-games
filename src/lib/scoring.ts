@@ -1,4 +1,4 @@
-// Points for all three games on one scale: a finished round is worth 750, plus up to 540 for speed,
+// Points for every game on one scale: a finished round is worth 750, plus up to 540 for speed,
 // so a perfect fast round is about 1,290 whichever game it was. Mistakes and hints cost seconds.
 
 export const HINT_PENALTY_SECONDS = 5
@@ -34,7 +34,25 @@ export function memoryPoints({ seconds, wrongPairs = 0, hints = 0 }: Round & { w
   return points({ seconds, mistakes: wrongPairs, hints })
 }
 
-/** Number grid: every cell filled, wrong entries are the mistakes. */
+/** A game that ran out of time: a share of the finished points for the part that was done, and no speed points. */
+export function unfinishedPoints(fractionDone: number): number {
+  return Math.round(FINISHED_POINTS * Math.min(1, Math.max(0, fractionDone)))
+}
+
+/** Number grid:every cell filled, wrong entries are the mistakes. */
 export function numbersPoints({ seconds, wrongEntries = 0, hints = 0 }: Round & { wrongEntries?: number }): number {
   return points({ seconds, mistakes: wrongEntries, hints })
+}
+
+/** Color Word: every round answered, wrong answers are the mistakes. */
+export function colorWordPoints({ seconds, wrongAnswers = 0 }: Round & { wrongAnswers?: number }): number {
+  return points({ seconds, mistakes: wrongAnswers })
+}
+
+/**
+ * Symbol Recall: every symbol asked, wrong numbers are the mistakes. `seconds` is the time spent
+ * answering only; studying and the odd-or-even task aren't timed.
+ */
+export function symbolsPoints({ seconds, wrongAnswers = 0 }: Round & { wrongAnswers?: number }): number {
+  return points({ seconds, mistakes: wrongAnswers })
 }

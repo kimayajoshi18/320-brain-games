@@ -16,6 +16,13 @@
   padding: 36px;
 }
 
+.game-instruction {
+  margin: -8px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  text-align: center;
+}
+
 .game-timer {
   display: inline-flex;
   align-items: center;

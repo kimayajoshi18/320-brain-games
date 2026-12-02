@@ -21,6 +21,8 @@ type ContactsNavigator = Navigator & {
   contacts?: { select: (props: string[], options?: { multiple?: boolean }) => Promise<unknown[]> }
 }
 
+const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 const inviteUrl = () => `${window.location.origin}/?ref=invite`
 
 export default function Friends() {
@@ -69,8 +71,13 @@ export default function Friends() {
 
   const addFriend = async (event: FormEvent) => {
     event.preventDefault()
-    if (!email.trim()) return
-    const ok = await addFriendByEmail(email)
+    const address = email.trim().toLowerCase()
+    if (!address) return
+    if (!EMAIL_FORMAT.test(address)) {
+      setInviteStatus('Enter a valid email address')
+      return
+    }
+    const ok = await addFriendByEmail(address)
     setInviteStatus(ok ? "Request sent, if that email has an account. They'll see it here." : 'Could not send the request. Try again.')
     if (ok) setEmail('')
   }

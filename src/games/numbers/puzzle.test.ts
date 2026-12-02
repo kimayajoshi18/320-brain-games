@@ -27,7 +27,7 @@ describe('createPuzzle', () => {
     for (const p of puzzles) {
       for (const eq of p.equations) {
         const op = p.cells[eq.op]
-        if (!('op' in op)) throw new Error('expected an operator')
+        if (op.kind !== 'op') throw new Error('expected an operator')
         expect(apply(answerAt(p, eq.left), op.op, answerAt(p, eq.right))).toBe(answerAt(p, eq.result))
       }
     }

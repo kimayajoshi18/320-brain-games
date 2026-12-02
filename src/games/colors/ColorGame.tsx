@@ -4,10 +4,12 @@ import TaskHeader from '../../components/TaskHeader.tsx'
 import { formatDuration, plural } from '../../lib/format.ts'
 import { colorsPoints, HINT_PENALTY_SECONDS, MISTAKE_PENALTY_SECONDS } from '../../lib/scoring.ts'
 import { useAppState } from '../../state/context.ts'
+import { timesPlayed } from '../../state/store.ts'
 import ExitLink from '../ExitLink.tsx'
 import GameTimer, { type Penalty } from '../GameTimer.tsx'
 import { gameHeading } from '../heading.ts'
-import { createPuzzle, differenceAt, DIFFERENCE_COUNT, shapesForScene } from './puzzle.ts'
+import { levelForPlays } from './config.ts'
+import { createPuzzle, differenceAt, shadeDifferenceCount, shapesForScene } from './puzzle.ts'
 import Scene, { type Miss } from './Scene.tsx'
 import '../game.css'
 
@@ -15,13 +17,16 @@ export default function ColorGame() {
   const { state, actions } = useAppState()
   const navigate = useNavigate()
 
-  // Everyone gets the same daily puzzle; practice rounds get a fresh one each time.
+  // Players on the same level get the same daily puzzle; practice rounds get a fresh one each time.
+  // The level goes up the more Colors rounds the player has finished.
   const [setup] = useState(() => {
     const heading = gameHeading(state, 'colors')
     const seed = heading.daily ? `colors:${state.today}` : `colors:${state.today}:${state.gamesPlayed}`
-    return { heading, puzzle: createPuzzle(seed) }
+    const level = levelForPlays(timesPlayed(state, 'colors'))
+    return { heading, puzzle: createPuzzle(seed, level) }
   })
   const { heading, puzzle } = setup
+  const count = puzzle.differences.size
 
   const [found, setFound] = useState<number[]>([])
   const [misses, setMisses] = useState<Miss[]>([])
@@ -50,9 +55,10 @@ export default function ColorGame() {
     if (finalTime === null) return
     const timeout = setTimeout(() => {
       const seconds = Math.round(finalTime)
-      const stats = [`${DIFFERENCE_COUNT} of ${DIFFERENCE_COUNT} found`, formatDuration(seconds)]
+      const stats = [`${count} of ${count} found`, formatDuration(seconds)]
       if (wrongTaps > 0) stats.push(plural(wrongTaps, 'wrong tap'))
       if (hints > 0) stats.push(plural(hints, 'hint'))
+      stats.push(`Level ${puzzle.level}`)
       actions.recordResult({
         gameId: 'colors',
         points: colorsPoints({ seconds: Math.round(finalTime - penaltySeconds), wrongTaps, hints }),
@@ -60,13 +66,14 @@ export default function ColorGame() {
         hintsUsed: hints,
         hintPenalty: hints * HINT_PENALTY_SECONDS,
         stats,
-        highlight: `${DIFFERENCE_COUNT}/${DIFFERENCE_COUNT}`,
+        highlight: `${count}/${count}`,
+        details: { level: puzzle.level, differences: count, shades: shadeDifferenceCount(puzzle) },
         playedAt: state.today,
       })
       navigate('/results')
     }, 700)
     return () => clearTimeout(timeout)
-  }, [finalTime, penaltySeconds, wrongTaps, hints, actions, navigate, state.today])
+  }, [finalTime, penaltySeconds, wrongTaps, hints, actions, navigate, state.today, count, puzzle])
 
   const addPenalty = (seconds: number) => {
     setPenaltySeconds((p) => p + seconds)
@@ -87,7 +94,7 @@ export default function ColorGame() {
     const nowFound = [...found, hit]
     setFound(nowFound)
     if (hinted === hit) setHinted(null)
-    if (nowFound.length === DIFFERENCE_COUNT) setFinalTime(total)
+    if (nowFound.length === count) setFinalTime(total)
   }
 
   const showHint = () => {
@@ -113,11 +120,12 @@ export default function ColorGame() {
       />
 
       <main className="game-body">
+        <p className="game-instruction">Find the {count} differences. Click them on the right picture.</p>
         <div className="scenes">
           {(['a', 'b'] as const).map((scene) => (
             <Scene
               key={scene}
-              label={`Scene ${scene.toUpperCase()}. Tap a shape whose color differs from the other scene.`}
+              label={`Scene ${scene.toUpperCase()}. Tap a shape whose color or shade differs from the other scene.`}
               scene={scene}
               puzzle={puzzle}
               shapes={shapesForScene(puzzle, scene)}
@@ -131,11 +139,11 @@ export default function ColorGame() {
 
         <div className="game-footer">
           <div className="found-meter">
-            {Array.from({ length: DIFFERENCE_COUNT }, (_, i) => (
+            {Array.from({ length: count }, (_, i) => (
               <span key={i} className={i < found.length ? 'found' : undefined} aria-hidden="true" />
             ))}
             <output aria-live="polite">
-              {found.length} of {DIFFERENCE_COUNT}
+              {found.length} of {count}
               <span className="desktop-only"> found</span>
             </output>
           </div>

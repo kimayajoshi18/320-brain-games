@@ -137,14 +137,14 @@ export default function Onboarding() {
         {step === SURVEY.length && (
           <>
             <h1>Your plan</h1>
-            <p className="onboarding-hint">Three games a day, about 6 minutes. Finish all three to add a day to your streak.</p>
+            <p className="onboarding-hint">Five games a day, about 5 minutes. Finish all five to add a day to your streak.</p>
             <ol className="plan-list">
               {plan.map((id) => (
                 <li key={id}>
                   <GameArt game={id} />
                   <div>
                     <b>{GAMES[id].name}</b>
-                    {GAMES[id].title}
+                    {GAMES[id].trains}
                   </div>
                   {focus.includes(id) && <span className="badge">Focus</span>}
                 </li>

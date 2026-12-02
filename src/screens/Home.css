@@ -37,7 +37,8 @@
 
 .daily-cards {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* One column per daily game (see dailyGames in data/games.ts). */
+  grid-template-columns: repeat(5, 1fr);
   gap: 16px;
   margin: 0;
   padding: 0;
@@ -91,10 +92,6 @@
 .daily-card.is-next {
   padding: 16px;
   border: 4px solid var(--red);
-}
-
-.daily-card .title-mobile {
-  display: none;
 }
 
 .all-done {
@@ -202,13 +199,8 @@
     padding: 12px;
   }
 
-  .daily-card-art,
-  .daily-card .title-desktop {
+  .daily-card-art {
     display: none;
-  }
-
-  .daily-card .title-mobile {
-    display: inline;
   }
 
   .daily-card b {

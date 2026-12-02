@@ -13,6 +13,8 @@ export default function GameArt({ game, className }: { game: GameId; className?:
       {game === 'memory' && <MemoryArt />}
       {game === 'numbers' && <NumbersArt />}
       {game === 'colors' && <ColorsArt />}
+      {game === 'colorword' && <ColorWordArt />}
+      {game === 'symbols' && <SymbolsArt />}
     </svg>
   )
 }
@@ -83,3 +85,58 @@ function ColorsArt() {
     </g>
   )
 }
+
+function SymbolsArt() {
+  const pairs = [
+    { symbol: '★', number: '4' },
+    { symbol: '▲', number: '7' },
+    { symbol: '●', number: '2' },
+  ]
+  return (
+    <g>
+      {pairs.map((p, i) => (
+        <g key={p.symbol}>
+          <rect x={10 + i * 36} y="14" width="28" height="52" fill="var(--paper)" stroke="var(--ink)" strokeWidth="3" />
+          <text x={24 + i * 36} y="36" textAnchor="middle" fontSize="16" fill="var(--ink)">
+            {p.symbol}
+          </text>
+          <text
+            x={24 + i * 36}
+            y="58"
+            textAnchor="middle"
+            fontSize="16"
+            fontWeight="800"
+            fontFamily="var(--font)"
+            fill={i === 1 ? 'var(--red)' : 'var(--ink)'}
+          >
+            {i === 1 ? '?' : p.number}
+          </text>
+        </g>
+      ))}
+    </g>
+  )
+}
+
+function ColorWordArt() {
+  const inks = ['var(--stroop-red)', 'var(--stroop-blue)', 'var(--stroop-green)', 'var(--stroop-yellow)']
+  return (
+    <g>
+      <rect x="14" y="6" width="92" height="44" fill="var(--paper)" stroke="var(--ink)" strokeWidth="3" />
+      <text
+        x="60"
+        y="38"
+        textAnchor="middle"
+        fontSize="26"
+        fontWeight="900"
+        fontFamily="var(--font)"
+        fill="var(--stroop-blue)"
+      >
+        RED
+      </text>
+      {inks.map((fill, i) => (
+        <rect key={fill} x={14 + i * 24} y="58" width="20" height="16" fill={fill} />
+      ))}
+    </g>
+  )
+}
+
