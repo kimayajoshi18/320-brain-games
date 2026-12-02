@@ -8,7 +8,6 @@ import NumbersGame from '../games/numbers/NumbersGame.tsx'
 import NumbersHub from '../games/numbers/NumbersHub.tsx'
 import SymbolsGame from '../games/symbols/SymbolsGame.tsx'
 import GamePlaceholder from '../games/GamePlaceholder.tsx'
-import NumbersGame from '../games/numbers/NumbersGame.tsx'
 
 export default function Play() {
   const { gameId, '*': sub } = useParams()
