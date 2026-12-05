@@ -74,7 +74,7 @@ export async function fetchProfile(userId: string): Promise<RemoteProfile | null
     onboarding: data.survey
       ? {
           complete: true,
-          focus: data.goals.filter(isGameId),
+          focus: (data.goals ?? []).filter(isGameId),
           when: PLAY_TIMES.find((t) => t === data.play_time) ?? null,
           answers: Object.fromEntries(Object.entries(data.survey.answers ?? {}).filter(([id]) => id !== 'focus')),
         }

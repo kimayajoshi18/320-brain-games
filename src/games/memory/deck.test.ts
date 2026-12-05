@@ -49,4 +49,11 @@ describe('createDeck', () => {
     expect(createDeck(5, deckSeed('2026-11-24', 0, 5))).not.toEqual(a)
     expect(createDeck(5, deckSeed('2026-11-23', 1, 5))).not.toEqual(a)
   })
+
+  it("deals everyone the same cards in the day's first game, whatever they have played before", () => {
+    const a = createDeck(5, deckSeed('2026-11-23', 3, 5, true))
+    expect(createDeck(5, deckSeed('2026-11-23', 40, 5, true))).toEqual(a)
+    expect(createDeck(5, deckSeed('2026-11-24', 3, 5, true))).not.toEqual(a)
+    expect(createDeck(5, deckSeed('2026-11-23', 3, 5))).not.toEqual(a)
+  })
 })

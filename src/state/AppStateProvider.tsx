@@ -18,6 +18,8 @@ import type { AppState, GameResult, Onboarding, Profile } from './types.ts'
 const ACCOUNT_KEY = 'puzzlr:account'
 const SIGNED_IN_KEY = 'puzzlr:signed-in'
 const GUEST_KEY = 'puzzlr:guest'
+/** How long to wait to hear whether someone is signed in before showing the app anyway. */
+const AUTH_WAIT_MS = 8000
 
 function read(storage: Storage, key: string): AppState | null {
   try {
@@ -190,7 +192,13 @@ export default function AppStateProvider({ children }: { children: ReactNode }) 
             answers: wasGuest && store.hasSurveyAnswers(before.onboarding) ? before.onboarding : null,
             results: wasGuest ? Object.values(before.todayResults) : [],
           }
-          setTimeout(() => void loadAccount(user, guest, dispatch).finally(() => setAuthReady(true)), 0)
+          setTimeout(
+            () =>
+              void loadAccount(user, guest, dispatch)
+                .catch((error) => console.error('Could not load the account:', (error as Error).message))
+                .finally(() => setAuthReady(true)),
+            0,
+          )
         }
       } else {
         profileLoadedFor.current = null
@@ -198,7 +206,12 @@ export default function AppStateProvider({ children }: { children: ReactNode }) 
         if (event === 'INITIAL_SESSION') setAuthReady(true)
       }
     })
-    return () => data.subscription.unsubscribe()
+    // If Supabase never answers (a stalled connection), open the app as a guest rather than a blank page.
+    const giveUp = setTimeout(() => setAuthReady(true), AUTH_WAIT_MS)
+    return () => {
+      clearTimeout(giveUp)
+      data.subscription.unsubscribe()
+    }
   }, [])
 
   // Start a fresh set of daily games when the app is reopened on a new day.
