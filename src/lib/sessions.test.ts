@@ -95,6 +95,29 @@ describe('flushPending', () => {
     })
   })
 
+  it('uploads an Expression Equality game as a Numbers session with its score and time', async () => {
+    const { flushPending, queueResults } = await load()
+    queueResults(USER, [
+      makeResult('numbers', 1008, {
+        id: '44444444-4444-4444-4444-444444444444',
+        finishedAt: '2026-11-23T17:00:00.000Z',
+        durationSec: 49,
+        stats: ['18 of 20 correct', '1.90s per answer', '0:49', '2 wrong answers'],
+        highlight: '18/20',
+        details: { correct: 18, wrong: 2, rounds: 20, avgResponseMs: 1900 },
+      }),
+    ])
+
+    expect(await flushPending(USER)).toEqual([])
+    expect(db.upserts[0][0]).toMatchObject({
+      game_id: 3,
+      score: 1008,
+      duration_sec: 49,
+      hints_used: 0,
+      details: { highlight: '18/20', correct: 18, wrong: 2, rounds: 20, avgResponseMs: 1900 },
+    })
+  })
+
   it('keeps a game the database does not list yet queued, and still uploads the others', async () => {
     db.games = db.games.filter((g) => g.category !== 'colorword')
     const { flushPending, queueResults } = await load()
