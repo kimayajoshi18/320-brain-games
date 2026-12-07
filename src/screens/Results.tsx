@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import TaskHeader from '../components/TaskHeader.tsx'
-import { GAMES } from '../data/games.ts'
+import { GAMES, PLAY_ROUTE } from '../data/games.ts'
 import { formatNumber, plural } from '../lib/format.ts'
 import { variantName } from '../games/heading.ts'
 import { useAppState } from '../state/context.ts'
@@ -95,7 +95,7 @@ export default function Results() {
                 Back to today
               </button>
             )}
-            <button type="button" className="btn btn-outline" onClick={() => navigate(`/play/${result.gameId}`)}>
+            <button type="button" className="btn btn-outline" onClick={() => navigate(PLAY_ROUTE[result.gameId])}>
               Play again
             </button>
             <button type="button" className="btn btn-outline results-share" onClick={share}>

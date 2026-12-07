@@ -1,5 +1,5 @@
-import { GAMES, type GameId } from '../data/games.ts'
-import { dailyCount, dailyDoneCount, dailyOrder } from '../state/store.ts'
+import { CATEGORY_OF, GAMES, type GameId } from '../data/games.ts'
+import { categoryDone, dailyCount, dailyDoneCount, dailyOrder } from '../state/store.ts'
 import type { AppState, GameResult } from '../state/types.ts'
 
 export const NUMBER_GRID = 'Number Grid'
@@ -20,7 +20,8 @@ export function variantName(result: GameResult): string | undefined {
 export function gameHeading(state: AppState, id: GameId, variant?: string) {
   const game = GAMES[id]
   const named = variant ? `${game.name} · ${variant}` : game.name
-  if (state.todayResults[id] || !dailyOrder(state).includes(id)) {
+  const category = CATEGORY_OF[id]
+  if (categoryDone(state, category) || !dailyOrder(state).includes(category)) {
     return { daily: false, long: `Practice · ${named}`, short: `Practice · ${variant ?? game.name}` }
   }
   const n = dailyDoneCount(state) + 1
