@@ -1,4 +1,4 @@
-import { CATEGORY_IDS, CATEGORY_OF, dailyGames, GAME_IDS, type CategoryId, type GameId } from '../data/games.ts'
+import { CATEGORY_OF, dailyGames, GAME_IDS, type CategoryId, type GameId } from '../data/games.ts'
 import { struggleScore } from '../data/survey.ts'
 import { addDays, weekdayIndex, type DayKey } from '../lib/date.ts'
 import type { AppState, GameResult, Onboarding, PlayTime, Profile } from './types.ts'
