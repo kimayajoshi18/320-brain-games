@@ -2,6 +2,20 @@ import type { DayKey } from '../lib/date.ts'
 
 export type GameId = 'memory' | 'numbers' | 'colors' | 'colorword' | 'symbols'
 
+/** The three top-level categories shown on the home screen; each has a hub with sub-games. */
+export type CategoryId = 'memory' | 'numbers' | 'colors'
+
+export const CATEGORY_IDS: CategoryId[] = ['memory', 'numbers', 'colors']
+
+/** Maps every GameId to the category it belongs to (sub-games map to their parent). */
+export const CATEGORY_OF: Record<GameId, CategoryId> = {
+  memory: 'memory',
+  symbols: 'memory',
+  numbers: 'numbers',
+  colors: 'colors',
+  colorword: 'colors',
+}
+
 export interface GameInfo {
   id: GameId
   /** Short name used on tiles, chips and tables: "Memory". */
@@ -74,14 +88,24 @@ export const GAMES: Record<GameId, GameInfo> = {
 
 export const GAME_IDS: GameId[] = ['memory', 'numbers', 'colors', 'colorword', 'symbols']
 
-/** The games that make up the daily set on `day`. Finishing all of them adds the day to the streak. */
-export function dailyGames(day: DayKey): GameId[] {
-  return GAME_IDS.filter((id) => {
-    const from = GAMES[id].dailyFrom
-    return !from || from <= day
-  })
+/** The categories that make up the daily set. Finishing one sub-game in each adds the day to the streak. */
+export function dailyGames(_day: DayKey): CategoryId[] {
+  return [...CATEGORY_IDS]
+}
+
+/** The route that launches a specific game (sub-games include their hub prefix). */
+export const PLAY_ROUTE: Record<GameId, string> = {
+  memory: '/play/memory/match',
+  symbols: '/play/memory/symbols',
+  numbers: '/play/numbers/grid',
+  colors: '/play/colors/spot',
+  colorword: '/play/colors/word',
 }
 
 export function isGameId(value: string | undefined): value is GameId {
   return (GAME_IDS as (string | undefined)[]).includes(value)
+}
+
+export function isCategoryId(value: string | undefined): value is CategoryId {
+  return (CATEGORY_IDS as (string | undefined)[]).includes(value)
 }
