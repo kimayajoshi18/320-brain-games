@@ -57,10 +57,10 @@ A color name is shown in a colored ink, like the word GREEN written in red. Pick
 
 ### Symbols: holding things in mind
 1. **Study:** memorize which number goes with each symbol, then press **I've got them**.
-2. **Distraction:** answer 3 quick "odd or even?" questions.
+2. **Quick questions:** answer 5 quick questions, each about a new two-digit number and each of a different kind. The kinds are odd or even, prime or not, a multiple of 3, 4 or 5, more or less than a cutoff, a perfect square, and whether the digits add up to more than 10. Each kind has its own two buttons, and the ← / → keys pick the left or right one.
 3. **Recall:** pick the number that went with each symbol.
 
-There are 4 rounds of 3, 4, 5 and 6 pairs. Only the recall step is timed, and wrong numbers are mistakes.
+There are 4 rounds of 3, 4, 5 and 6 pairs. Only the recall step is timed. Wrong numbers and wrong quick answers are both mistakes.
 
 ![Symbols](docs/screenshots/symbols.png)
 
