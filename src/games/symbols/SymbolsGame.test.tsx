@@ -28,9 +28,9 @@ function recall(n: number) {
 const wrongNumber = (n: number) => (n === 9 ? 1 : n + 1)
 
 describe('SymbolsGame', () => {
-  // TODAY is before Symbol Recall joined the daily games, so a guest gets the practice seed for 0 games played.
-  const rounds = createRounds(`symbols:${TODAY}:0`)
-  const start = () => renderWithApp(<SymbolsGame />, { state: createGuestState(TODAY), route: '/play/symbols' })
+  // Symbols is part of the Memory category, so a fresh guest gets the daily seed.
+  const rounds = createRounds(`symbols:${TODAY}`)
+  const start = () => renderWithApp(<SymbolsGame />, { state: createGuestState(TODAY), route: '/play/memory/symbols' })
 
   it('shows the first three pairs to study', () => {
     start()
@@ -41,7 +41,7 @@ describe('SymbolsGame', () => {
       expect(pairs[i]).toHaveTextContent(String(p.number))
     })
     expect(screen.getByText('Round 1 of 4 · 3 pairs')).toBeInTheDocument()
-    expect(screen.getAllByText('Practice · Symbols').length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/of 3 · Symbols/).length).toBeGreaterThan(0)
   })
 
   it('hides the pairs behind an odd-or-even task, then asks for each symbol', () => {

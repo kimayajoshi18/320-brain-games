@@ -1,4 +1,4 @@
-import { dailyGames, GAME_IDS, type GameId } from '../data/games.ts'
+import { CATEGORY_IDS, CATEGORY_OF, dailyGames, GAME_IDS, type CategoryId, type GameId } from '../data/games.ts'
 import { struggleScore } from '../data/survey.ts'
 import { addDays, weekdayIndex, type DayKey } from '../lib/date.ts'
 import type { AppState, GameResult, Onboarding, PlayTime, Profile } from './types.ts'
@@ -48,8 +48,9 @@ export function rollToDay(state: AppState, today: DayKey): AppState {
 }
 
 export function recordResult(state: AppState, result: GameResult): AppState {
-  // A game counts toward the day the first time it is played, if it's one of that day's games.
-  const daily = !state.todayResults[result.gameId] && dailyGames(state.today).includes(result.gameId)
+  const category = CATEGORY_OF[result.gameId]
+  // A game counts toward the day the first time its category is played.
+  const daily = !categoryDone(state, category) && dailyGames(state.today).includes(category)
   const previous = state.topScores[result.gameId] ?? []
   const newBest = previous.length === 0 || result.points > previous[0].points
   const topScores = {
@@ -60,7 +61,7 @@ export function recordResult(state: AppState, result: GameResult): AppState {
   let { todayResults, completedDays, bestStreak } = state
   if (daily) {
     todayResults = { ...todayResults, [result.gameId]: result }
-    const allDone = dailyGames(state.today).every((id) => todayResults[id])
+    const allDone = dailyGames(state.today).every((cat) => categoryDoneIn(todayResults, cat))
     if (allDone && !completedDays.includes(state.today)) {
       completedDays = [...completedDays, state.today]
       bestStreak = Math.max(bestStreak, streakEndingAt(completedDays, state.today))
@@ -134,6 +135,23 @@ export function rebuildFromResults(state: AppState, results: GameResult[], longe
   return { ...rebuilt, bestStreak: Math.max(rebuilt.bestStreak, longestStreak), lastResult: state.lastResult }
 }
 
+// ---------- Category helpers ----------
+
+/** Game IDs that belong to a category. */
+const CATEGORY_GAMES: Record<CategoryId, GameId[]> = {
+  memory: ['memory', 'symbols'],
+  numbers: ['numbers'],
+  colors: ['colors', 'colorword'],
+}
+
+function categoryDoneIn(todayResults: Partial<Record<GameId, GameResult>>, cat: CategoryId): boolean {
+  return CATEGORY_GAMES[cat].some((id) => todayResults[id])
+}
+
+export function categoryDone(state: AppState, cat: CategoryId): boolean {
+  return categoryDoneIn(state.todayResults, cat)
+}
+
 // ---------- Selectors ----------
 
 function streakEndingAt(days: DayKey[], end: DayKey): number {
@@ -150,21 +168,21 @@ export function currentStreak(state: AppState): number {
   return streakEndingAt(state.completedDays, end)
 }
 
-/** Today's games in play order: the focus areas first, then the rest, most struggled-with first (ties keep the default order). */
-export function dailyOrder(state: AppState): GameId[] {
-  const games = dailyGames(state.today)
-  const focus = games.filter((id) => state.onboarding.focus.includes(id))
+/** Today's categories in play order: focus areas first, then the rest, most struggled-with first. */
+export function dailyOrder(state: AppState): CategoryId[] {
+  const cats = dailyGames(state.today)
+  const focus = cats.filter((id) => state.onboarding.focus.includes(id))
   const answers = state.onboarding.answers ?? {}
-  const rest = games.filter((id) => !focus.includes(id))
+  const rest = cats.filter((id) => !focus.includes(id))
   return [...focus, ...rest.sort((a, b) => struggleScore(answers, b) - struggleScore(answers, a))]
 }
 
-export function nextDailyGame(state: AppState): GameId | null {
-  return dailyOrder(state).find((id) => !state.todayResults[id]) ?? null
+export function nextDailyGame(state: AppState): CategoryId | null {
+  return dailyOrder(state).find((id) => !categoryDone(state, id)) ?? null
 }
 
 export function dailyDoneCount(state: AppState): number {
-  return dailyGames(state.today).filter((id) => state.todayResults[id]).length
+  return dailyGames(state.today).filter((cat) => categoryDone(state, cat)).length
 }
 
 /** How many games make up today's set. */
