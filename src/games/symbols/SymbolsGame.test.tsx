@@ -5,7 +5,17 @@ import { MISTAKE_PENALTY_SECONDS, symbolsPoints } from '../../lib/scoring.ts'
 import { createGuestState } from '../../state/store.ts'
 import { TODAY } from '../../test/fixtures.ts'
 import { renderWithApp } from '../../test/render.tsx'
-import { createRounds, isOdd, QUESTION_COUNT, SYMBOLS, type Round } from './rounds.ts'
+import {
+  createRounds,
+  isLeftAnswer,
+  QUESTION_COUNT,
+  QUICK_PER_ROUND,
+  quickChoices,
+  quickPrompt,
+  SYMBOLS,
+  type QuickQuestion,
+  type Round,
+} from './rounds.ts'
 import SymbolsGame, { STUDY_MS_PER_PAIR } from './SymbolsGame.tsx'
 
 beforeEach(() => vi.useFakeTimers())
@@ -13,10 +23,16 @@ afterEach(() => vi.useRealTimers())
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 
-/** Moves on from studying and answers the odd-or-even questions correctly. */
-function getToRecall(round: Round) {
+/** Clicks the button for a quick question: the right answer, or the other one. */
+function answerQuick(q: QuickQuestion, { right = true } = {}) {
+  const [left, other] = quickChoices(q)
+  click(isLeftAnswer(q) === right ? left : other)
+}
+
+/** Moves on from studying and answers the quick questions, getting the ones at `wrongAt` wrong. */
+function getToRecall(round: Round, wrongAt: number[] = []) {
   click('I’ve got them')
-  for (const n of round.distractors) click(isOdd(n) ? /^Odd/ : /^Even/)
+  round.quick.forEach((q, i) => answerQuick(q, { right: !wrongAt.includes(i) }))
 }
 
 /** Picks a number, then lets the right/wrong mark finish. */
@@ -44,15 +60,39 @@ describe('SymbolsGame', () => {
     expect(screen.getAllByText(/of 3 · Symbols/).length).toBeGreaterThan(0)
   })
 
-  it('hides the pairs behind an odd-or-even task, then asks for each symbol', () => {
+  it('hides the pairs behind five quick questions, then asks for each symbol', () => {
     start()
     click('I’ve got them')
     expect(screen.queryByRole('list', { name: 'Pairs to remember' })).not.toBeInTheDocument()
-    expect(screen.getByTestId('symbols-distractor')).toHaveTextContent(String(rounds[0].distractors[0]))
 
-    for (const n of rounds[0].distractors) click(isOdd(n) ? /^Odd/ : /^Even/)
+    expect(rounds[0].quick).toHaveLength(QUICK_PER_ROUND)
+    for (const q of rounds[0].quick) {
+      expect(screen.getByTestId('symbols-distractor')).toHaveTextContent(String(q.n))
+      expect(screen.getByText(quickPrompt(q))).toBeInTheDocument()
+      const [left, right] = quickChoices(q)
+      expect(screen.getByRole('button', { name: left })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: right })).toBeInTheDocument()
+      answerQuick(q)
+    }
     expect(screen.getByText('Which number went with this symbol?')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: SYMBOLS[rounds[0].questions[0].symbol] })).toBeInTheDocument()
+  })
+
+  it('adds a time penalty for a wrong quick answer, but not a right one', () => {
+    start()
+    click('I’ve got them')
+    answerQuick(rounds[0].quick[0])
+    expect(screen.getByRole('timer')).not.toHaveTextContent(`+${MISTAKE_PENALTY_SECONDS}s`)
+    answerQuick(rounds[0].quick[1], { right: false })
+    expect(screen.getByRole('timer')).toHaveTextContent(`+${MISTAKE_PENALTY_SECONDS}s`)
+  })
+
+  it('takes the left and right arrow keys for the quick questions', () => {
+    start()
+    click('I’ve got them')
+    for (const q of rounds[0].quick) fireEvent.keyDown(window, { key: isLeftAnswer(q) ? 'ArrowLeft' : 'ArrowRight' })
+    expect(screen.getByText('Which number went with this symbol?')).toBeInTheDocument()
+    expect(screen.getByRole('timer')).not.toHaveTextContent(`+${MISTAKE_PENALTY_SECONDS}s`)
   })
 
   it('moves on from studying by itself once the time is up', () => {
@@ -93,8 +133,8 @@ describe('SymbolsGame', () => {
   it('saves accuracy, response time and points once every symbol is answered', () => {
     const { actions } = start()
     let asked = 0
-    for (const round of rounds) {
-      getToRecall(round)
+    for (const [i, round] of rounds.entries()) {
+      getToRecall(round, i === 1 ? [2] : [])
       for (const q of round.questions) recall(asked++ === 4 ? wrongNumber(q.number) : q.number)
     }
 
@@ -104,10 +144,21 @@ describe('SymbolsGame', () => {
     expect(result.stats[0]).toBe(`${QUESTION_COUNT - 1} of ${QUESTION_COUNT} remembered`)
     expect(result.stats[1]).toMatch(/^\d+\.\d\ds per answer$/)
     expect(result.stats).toContain('1 wrong answer')
-    expect(result.details).toMatchObject({ correct: QUESTION_COUNT - 1, wrong: 1, rounds: 4, maxPairs: 6, oddEvenRight: 12 })
+    expect(result.stats).toContain('1 wrong quick answer')
+    expect(result.stats).not.toContain('No mistakes')
+    const quickAsked = rounds.length * QUICK_PER_ROUND
+    expect(result.details).toMatchObject({
+      correct: QUESTION_COUNT - 1,
+      wrong: 1,
+      rounds: 4,
+      maxPairs: 6,
+      quickRight: quickAsked - 1,
+      quickWrong: 1,
+    })
     expect(result.details?.avgResponseMs).toBeGreaterThanOrEqual(0)
-    // durationSec includes the penalty; symbolsPoints adds it itself.
-    const clockSeconds = result.durationSec - MISTAKE_PENALTY_SECONDS
-    expect(result.points).toBe(symbolsPoints({ seconds: clockSeconds, wrongAnswers: 1 }))
+    // durationSec includes both penalties; symbolsPoints adds them itself.
+    const clockSeconds = result.durationSec - 2 * MISTAKE_PENALTY_SECONDS
+    expect(result.points).toBe(symbolsPoints({ seconds: clockSeconds, wrongAnswers: 1, wrongQuick: 1 }))
+    expect(result.points).toBeLessThan(symbolsPoints({ seconds: clockSeconds, wrongAnswers: 1 }))
   })
 })

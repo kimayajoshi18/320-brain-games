@@ -10,10 +10,11 @@ import { gameHeading } from '../heading.ts'
 import {
   createRounds,
   DIGITS,
-  DISTRACTORS_PER_ROUND,
-  isOdd,
+  isLeftAnswer,
   PAIRS_PER_ROUND,
   QUESTION_COUNT,
+  quickChoices,
+  quickPrompt,
   summarize,
   SYMBOLS,
   type Answer,
@@ -31,9 +32,9 @@ const FEEDBACK_MS = { right: 450, wrong: 900 }
 /** Pause on the last answer before the results screen. */
 const FINISH_MS = 900
 
-const PROMPTS: Record<Phase, string> = {
+/** The quick questions bring their own prompt (see quickPrompt). */
+const PROMPTS: Record<'study' | 'recall', string> = {
   study: 'Remember which number goes with each symbol.',
-  distract: 'Quick: is this number odd or even?',
   recall: 'Which number went with this symbol?',
 }
 
@@ -66,12 +67,13 @@ export default function SymbolsGame() {
 
   const [roundIndex, setRoundIndex] = useState(0)
   const [phase, setPhase] = useState<Phase>('study')
-  /** Place within the current phase: which odd-or-even number, or which symbol is being asked. */
+  /** Place within the current phase: which quick question, or which symbol is being asked. */
   const [step, setStep] = useState(0)
   const [answers, setAnswers] = useState<Answer[]>([])
-  const [oddEvenRight, setOddEvenRight] = useState(0)
+  const [quickRight, setQuickRight] = useState(0)
+  const [quickWrong, setQuickWrong] = useState(0)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
-  /** Seconds spent answering symbols. Studying and the odd-or-even task aren't timed. */
+  /** Seconds spent answering symbols. Studying and the quick questions aren't timed, but a wrong quick answer adds a penalty. */
   const [elapsed, setElapsed] = useState(0)
   const [penaltySeconds, setPenaltySeconds] = useState(0)
   const [penalty, setPenalty] = useState<Penalty | null>(null)
@@ -81,6 +83,7 @@ export default function SymbolsGame() {
 
   const round = rounds[roundIndex]
   const question = round.questions[step]
+  const quick = phase === 'distract' ? round.quick[step] : null
   const answeredMs = answers.reduce((sum, a) => sum + a.ms, 0)
 
   // Response time runs from when a symbol is on screen.
@@ -132,13 +135,15 @@ export default function SymbolsGame() {
       const seconds = Math.round(clock + penaltySeconds)
       actions.recordResult({
         gameId: 'symbols',
-        points: symbolsPoints({ seconds: Math.round(clock), wrongAnswers: wrong }),
+        points: symbolsPoints({ seconds: Math.round(clock), wrongAnswers: wrong, wrongQuick: quickWrong }),
         durationSec: seconds,
         stats: [
           `${correct} of ${QUESTION_COUNT} remembered`,
           `${(averageMs / 1000).toFixed(2)}s per answer`,
           formatDuration(seconds),
-          wrong > 0 ? plural(wrong, 'wrong answer') : 'No mistakes',
+          ...(wrong > 0 ? [plural(wrong, 'wrong answer')] : []),
+          ...(quickWrong > 0 ? [plural(quickWrong, 'wrong quick answer')] : []),
+          ...(wrong + quickWrong === 0 ? ['No mistakes'] : []),
         ],
         highlight: `${correct}/${QUESTION_COUNT}`,
         details: {
@@ -147,14 +152,15 @@ export default function SymbolsGame() {
           rounds: PAIRS_PER_ROUND.length,
           maxPairs: PAIRS_PER_ROUND.at(-1)!,
           avgResponseMs: averageMs,
-          oddEvenRight,
+          quickRight,
+          quickWrong,
         },
         playedAt: state.today,
       })
       navigate('/results')
     }, FINISH_MS)
     return () => clearTimeout(timeout)
-  }, [finished, answers, penaltySeconds, oddEvenRight, actions, navigate, state.today])
+  }, [finished, answers, penaltySeconds, quickRight, quickWrong, actions, navigate, state.today])
 
   const doneStudying = () => {
     if (phase !== 'study') return
@@ -162,10 +168,17 @@ export default function SymbolsGame() {
     setStep(0)
   }
 
-  const sayOdd = (odd: boolean) => {
-    if (phase !== 'distract') return
-    if (isOdd(round.distractors[step]) === odd) setOddEvenRight((n) => n + 1)
-    if (step + 1 < DISTRACTORS_PER_ROUND) {
+  /** Answers a quick question with the left or right button. A wrong answer costs a mistake penalty. */
+  const answerQuick = (left: boolean) => {
+    if (!quick) return
+    if (isLeftAnswer(quick) === left) {
+      setQuickRight((n) => n + 1)
+    } else {
+      setQuickWrong((n) => n + 1)
+      setPenaltySeconds((p) => p + MISTAKE_PENALTY_SECONDS)
+      setPenalty({ key: nextKey.current++, seconds: MISTAKE_PENALTY_SECONDS })
+    }
+    if (step + 1 < round.quick.length) {
       setStep(step + 1)
     } else {
       setPhase('recall')
@@ -192,7 +205,7 @@ export default function SymbolsGame() {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
       const key = e.key.toLowerCase()
       if (phase === 'study' && (key === 'enter' || key === ' ')) doneStudying()
-      if (phase === 'distract' && (key === 'o' || key === 'e')) sayOdd(key === 'o')
+      if (phase === 'distract' && (key === 'arrowleft' || key === 'arrowright')) answerQuick(key === 'arrowleft')
       if (phase === 'recall' && /^[1-9]$/.test(key)) recall(Number(key))
     }
     window.addEventListener('keydown', onKey)
@@ -232,7 +245,7 @@ export default function SymbolsGame() {
           <span>{correctSoFar} correct</span>
         </div>
 
-        <p className="symbols-prompt">{PROMPTS[phase]}</p>
+        <p className="symbols-prompt">{quick ? quickPrompt(quick) : PROMPTS[phase === 'study' ? 'study' : 'recall']}</p>
 
         <div className={`symbols-card${feedback ? (feedback.correct ? ' is-right' : ' is-wrong') : ''}`}>
           {phase === 'study' && (
@@ -254,9 +267,9 @@ export default function SymbolsGame() {
               />
             </>
           )}
-          {phase === 'distract' && (
+          {quick && (
             <span key={step} className="symbols-big" data-testid="symbols-distractor">
-              {round.distractors[step]}
+              {quick.n}
             </span>
           )}
           {phase === 'recall' && (
@@ -276,13 +289,13 @@ export default function SymbolsGame() {
             </button>
           </div>
         )}
-        {phase === 'distract' && (
-          <div className="symbols-actions" role="group" aria-label="Odd or even">
-            <button type="button" className="btn btn-outline" onClick={() => sayOdd(true)} aria-keyshortcuts="O">
-              Odd <kbd aria-hidden="true">O</kbd>
+        {quick && (
+          <div className="symbols-actions" role="group" aria-label={quickPrompt(quick)}>
+            <button type="button" className="btn btn-outline" onClick={() => answerQuick(true)} aria-keyshortcuts="ArrowLeft">
+              {quickChoices(quick)[0]} <kbd aria-hidden="true">←</kbd>
             </button>
-            <button type="button" className="btn btn-outline" onClick={() => sayOdd(false)} aria-keyshortcuts="E">
-              Even <kbd aria-hidden="true">E</kbd>
+            <button type="button" className="btn btn-outline" onClick={() => answerQuick(false)} aria-keyshortcuts="ArrowRight">
+              {quickChoices(quick)[1]} <kbd aria-hidden="true">→</kbd>
             </button>
           </div>
         )}

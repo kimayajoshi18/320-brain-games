@@ -1,6 +1,6 @@
 // Testing the points shared by all three games
 import { describe, expect, it } from 'vitest'
-import { colorsPoints, memoryPoints, numbersPoints, penaltySeconds, unfinishedPoints } from './scoring.ts'
+import { colorsPoints, memoryPoints, numbersPoints, penaltySeconds, symbolsPoints, unfinishedPoints } from './scoring.ts'
 
 describe('penaltySeconds', () => {
   it('adds 3 seconds per mistake and 5 per hint', () => {
@@ -50,5 +50,14 @@ describe('unfinishedPoints', () => {
   it('stays between 0 and 750', () => {
     expect(unfinishedPoints(-1)).toBe(0)
     expect(unfinishedPoints(2)).toBe(750)
+  })
+})
+
+describe('symbolsPoints', () => {
+  it('counts a wrong number and a wrong quick answer as 3 seconds each', () => {
+    expect(symbolsPoints({ seconds: 30 })).toBe(1110)
+    expect(symbolsPoints({ seconds: 30, wrongAnswers: 1 })).toBe(1092)
+    expect(symbolsPoints({ seconds: 30, wrongQuick: 1 })).toBe(1092)
+    expect(symbolsPoints({ seconds: 30, wrongAnswers: 1, wrongQuick: 2 })).toBe(1056)
   })
 })
