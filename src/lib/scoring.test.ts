@@ -74,3 +74,12 @@ describe('unfinishedPoints', () => {
     expect(unfinishedPoints(2)).toBe(750)
   })
 })
+
+describe('symbolsPoints', () => {
+  it('counts a wrong number and a wrong quick answer as 3 seconds each', () => {
+    expect(symbolsPoints({ seconds: 30 })).toBe(1110)
+    expect(symbolsPoints({ seconds: 30, wrongAnswers: 1 })).toBe(1092)
+    expect(symbolsPoints({ seconds: 30, wrongQuick: 1 })).toBe(1092)
+    expect(symbolsPoints({ seconds: 30, wrongAnswers: 1, wrongQuick: 2 })).toBe(1056)
+  })
+})
