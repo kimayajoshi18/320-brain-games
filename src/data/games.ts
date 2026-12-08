@@ -89,9 +89,7 @@ export const GAMES: Record<GameId, GameInfo> = {
 export const GAME_IDS: GameId[] = ['memory', 'numbers', 'colors', 'colorword', 'symbols']
 
 /** The categories that make up the daily set. Finishing one sub-game in each adds the day to the streak. */
-export function dailyGames(_day: DayKey): CategoryId[] {
-  return [...CATEGORY_IDS]
-}
+export const dailyGames: (day: DayKey) => CategoryId[] = () => [...CATEGORY_IDS]
 
 /** The route that launches a specific game (sub-games include their hub prefix). */
 export const PLAY_ROUTE: Record<GameId, string> = {

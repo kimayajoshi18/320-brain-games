@@ -25,8 +25,12 @@ export function columnsForCount(count: number): number {
   return 4
 }
 
-/** Seed for a round, so the same day and play count always deal the same cards. */
-export const deckSeed = (today: string, gamesPlayed: number, round: number) => `memory:${today}:${gamesPlayed}:${round}`
+/**
+ * Seed for a round. The day's first game deals the same cards to everyone; practice games also
+ * use the play count, so each one is different.
+ */
+export const deckSeed = (today: string, gamesPlayed: number, round: number, daily = false) =>
+  daily ? `memory:${today}:${round}` : `memory:${today}:${gamesPlayed}:${round}`
 
 /** A shuffled deck for a round: each symbol appears on exactly two cards. */
 export function createDeck(round: number, seed: string): Card[] {

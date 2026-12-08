@@ -224,3 +224,40 @@ describe('Adding and inviting friends', () => {
     expect(screen.getAllByRole('status')[0]).toHaveTextContent("This browser can't open your contacts")
   })
 })
+
+describe('Friends loading and failures', () => {
+  it('says it is loading before the leaderboard arrives, not that it is unavailable', async () => {
+    let finish: (rows: LeaderboardRow[]) => void = () => {}
+    api.fetchLeaderboard.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    showFriends()
+
+    expect(screen.getByText('Loading the leaderboard...')).toBeInTheDocument()
+    expect(screen.queryByText('The leaderboard is not available right now.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No scores yet for this period.')).not.toBeInTheDocument()
+
+    finish(ROWS)
+    await waitFor(() => expect(leaderboardRows()).toHaveLength(3))
+    expect(screen.queryByText('Loading the leaderboard...')).not.toBeInTheDocument()
+  })
+
+  it('shows the loading note again when the filters change', async () => {
+    const user = userEvent.setup()
+    showFriends()
+    await waitFor(() => expect(leaderboardRows()).toHaveLength(3))
+
+    api.fetchLeaderboard.mockReturnValue(new Promise(() => {}))
+    await user.click(screen.getByRole('button', { name: 'Everyone' }))
+    expect(screen.getByText('Loading the leaderboard...')).toBeInTheDocument()
+  })
+
+  it('tells the player when a friend request could not be answered', async () => {
+    api.fetchFriendRequests.mockResolvedValue([{ requesterId: 'u-grace', name: 'Grace' }])
+    api.answerFriendRequest.mockResolvedValue(false)
+    const user = userEvent.setup()
+    showFriends()
+    await screen.findByText(/Grace wants to be friends/)
+
+    await user.click(screen.getByRole('button', { name: 'Accept' }))
+    expect(screen.getAllByRole('status')[0]).toHaveTextContent('Could not update that request. Try again.')
+  })
+})

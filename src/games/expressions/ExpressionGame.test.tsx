@@ -1,12 +1,14 @@
 // Testing the Expression Equality game screen
-import { act, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MISTAKE_PENALTY_SECONDS, numbersPoints } from '../../lib/scoring.ts'
 import { createGuestState } from '../../state/store.ts'
-import { TODAY } from '../../test/fixtures.ts'
+import { makeResult, TODAY } from '../../test/fixtures.ts'
 import { renderWithApp } from '../../test/render.tsx'
 import ExpressionGame from './ExpressionGame.tsx'
 import { createRounds, formatExpression, ROUND_COUNT } from './expressions.ts'
+
+const firstCard = () => screen.getByTestId('expression-card').textContent
 
 function answerEqual() {
   fireEvent.click(screen.getByRole('button', { name: /^Equal/ }))
@@ -33,8 +35,8 @@ afterEach(() => vi.useRealTimers())
 
 describe('ExpressionGame', () => {
   const state = createGuestState(TODAY)
-  const seed = `expressions:${TODAY}:${state.gamesPlayed}`
-  const rounds = createRounds(seed)
+  // A guest who hasn't played today gets the daily rounds, so the test can rebuild them.
+  const rounds = createRounds(`expressions:${TODAY}`)
   const start = () => renderWithApp(<ExpressionGame />, { state, route: '/play/numbers/expressions' })
 
   it('shows two expressions, Equal/Not Equal buttons and the progress', () => {
@@ -156,5 +158,45 @@ describe('ExpressionGame', () => {
     const expectedPenalty = wrongCount * MISTAKE_PENALTY_SECONDS
     const clockSeconds = result.durationSec - expectedPenalty
     expect(result.points).toBe(numbersPoints({ seconds: clockSeconds, wrongEntries: wrongCount }))
+  })
+
+  it('deals every player the same daily rounds, whatever they have played before', () => {
+    const sides = `${formatExpression(rounds[0].left)}?${formatExpression(rounds[0].right)}`
+
+    renderWithApp(<ExpressionGame />, { state: createGuestState(TODAY) })
+    expect(firstCard()).toContain(sides)
+    cleanup()
+
+    renderWithApp(<ExpressionGame />, { state: { ...createGuestState(TODAY), gamesPlayed: 37 } })
+    expect(firstCard()).toContain(sides)
+  })
+
+  it('deals practice rounds that depend on how many games were played', () => {
+    const played = (n: number) => {
+      const state = { ...createGuestState(TODAY), gamesPlayed: n, todayResults: { numbers: makeResult('numbers') } }
+      renderWithApp(<ExpressionGame />, { state })
+      const text = Array.from({ length: 5 }, () => {
+        const card = firstCard()
+        fireEvent.keyDown(window, { key: 'e' })
+        act(() => vi.advanceTimersByTime(1000))
+        return card
+      }).join('|')
+      cleanup()
+      return text
+    }
+    expect(played(3)).not.toBe(played(4))
+  })
+
+  it('saves a result with every round once the last answer is in', () => {
+    const { actions } = renderWithApp(<ExpressionGame />, { state: createGuestState(TODAY) })
+    for (let i = 0; i < ROUND_COUNT; i++) {
+      fireEvent.keyDown(window, { key: 'e' })
+      act(() => vi.advanceTimersByTime(1000))
+    }
+    expect(actions.recordResult).toHaveBeenCalledOnce()
+    const saved = vi.mocked(actions.recordResult).mock.calls[0][0]
+    expect(saved.gameId).toBe('numbers')
+    expect(saved.details).toMatchObject({ rounds: ROUND_COUNT })
+    expect(saved.details!.correct + saved.details!.wrong).toBe(ROUND_COUNT)
   })
 })

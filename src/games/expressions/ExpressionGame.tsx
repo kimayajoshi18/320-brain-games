@@ -36,7 +36,8 @@ export default function ExpressionGame() {
 
   const [setup] = useState(() => {
     const heading = gameHeading(state, 'numbers', EXPRESSION_EQUALITY)
-    const seed = `expressions:${state.today}:${state.gamesPlayed}`
+    // Everyone gets the same daily rounds; practice rounds get fresh ones each time.
+    const seed = heading.daily ? `expressions:${state.today}` : `expressions:${state.today}:${state.gamesPlayed}`
     return { heading, rounds: createRounds(seed) }
   })
   const { heading, rounds } = setup
