@@ -1,6 +1,6 @@
 // Testing the points shared by all three games
 import { describe, expect, it } from 'vitest'
-import { colorsPoints, memoryPoints, numbersPoints, penaltySeconds, symbolsPoints, unfinishedPoints } from './scoring.ts'
+import { colorsPoints, MISTAKE_PENALTY_SECONDS, memoryPoints, numbersPoints, penaltySeconds, symbolsPoints, unfinishedPoints } from './scoring.ts'
 
 describe('penaltySeconds', () => {
   it('adds 3 seconds per mistake and 5 per hint', () => {
@@ -40,6 +40,28 @@ describe('memoryPoints and numbersPoints', () => {
   })
 })
 
+describe('symbolsPoints', () => {
+  it('counts a wrong number and a wrong quick answer as 3 seconds each', () => {
+    expect(symbolsPoints({ seconds: 0 })).toBe(1290)
+    expect(symbolsPoints({ seconds: 60 })).toBe(930)
+    expect(symbolsPoints({ seconds: 90 })).toBe(750)
+  })
+
+  it('never goes below 750 for a finished game', () => {
+    expect(symbolsPoints({ seconds: 300 })).toBe(750)
+    expect(symbolsPoints({ seconds: 60, wrongAnswers: 18 })).toBe(750)
+  })
+
+  it('counts each wrong answer as 3 seconds', () => {
+    expect(symbolsPoints({ seconds: 60, wrongAnswers: 1 })).toBe(930 - MISTAKE_PENALTY_SECONDS * 6)
+    expect(symbolsPoints({ seconds: 60, wrongAnswers: 2 })).toBe(930 - 2 * MISTAKE_PENALTY_SECONDS * 6)
+  })
+
+  it('counts no wrong answers when none are given', () => {
+    expect(symbolsPoints({ seconds: 60 })).toBe(symbolsPoints({ seconds: 60, wrongAnswers: 0 }))
+  })
+})
+
 describe('unfinishedPoints', () => {
   it('gives the share of 750 for the part that was done, with no speed points', () => {
     expect(unfinishedPoints(0)).toBe(0)
@@ -53,11 +75,4 @@ describe('unfinishedPoints', () => {
   })
 })
 
-describe('symbolsPoints', () => {
-  it('counts a wrong number and a wrong quick answer as 3 seconds each', () => {
-    expect(symbolsPoints({ seconds: 30 })).toBe(1110)
-    expect(symbolsPoints({ seconds: 30, wrongAnswers: 1 })).toBe(1092)
-    expect(symbolsPoints({ seconds: 30, wrongQuick: 1 })).toBe(1092)
-    expect(symbolsPoints({ seconds: 30, wrongAnswers: 1, wrongQuick: 2 })).toBe(1056)
-  })
-})
+

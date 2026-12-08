@@ -1,12 +1,16 @@
 // Testing the Symbol Recall game screen
 import { act, fireEvent, screen, within } from '@testing-library/react'
+import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MISTAKE_PENALTY_SECONDS, symbolsPoints } from '../../lib/scoring.ts'
 import { createGuestState } from '../../state/store.ts'
-import { TODAY } from '../../test/fixtures.ts'
+import type { AppState } from '../../state/types.ts'
+import { makeResult, TODAY } from '../../test/fixtures.ts'
 import { renderWithApp } from '../../test/render.tsx'
+//import { createRounds, DIGITS, isOdd, QUESTION_COUNT, SYMBOLS, type Round } from './rounds.ts'
 import {
   createRounds,
+  DIGITS,
   isLeftAnswer,
   QUESTION_COUNT,
   QUICK_PER_ROUND,
@@ -43,11 +47,438 @@ function recall(n: number) {
 
 const wrongNumber = (n: number) => (n === 9 ? 1 : n + 1)
 
+// The same pauses as FEEDBACK_MS and FINISH_MS in SymbolsGame.tsx, which doesn't export them.
+const FEEDBACK_MS = { right: 450, wrong: 900 }
+const FINISH_MS = 900
+
+// A day on which Symbol Recall is one of the daily games.
+const press = (key: string, options: Partial<KeyboardEventInit> = {}) => fireEvent.keyDown(window, { key, ...options })
+const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
+
+const STUDY_PROMPT = 'Remember which number goes with each symbol.'
+const RECALL_PROMPT = 'Which number went with this symbol?'
+
+const pairList = () => screen.queryByRole('list', { name: 'Pairs to remember' })
+const progress = () => screen.getByRole('progressbar', { name: 'Symbols answered' })
+const timer = () => screen.getByRole('timer')
+
+/** Answers the odd-or-even questions, all right or all wrong. */
+/** Answers all of a round's quick questions, all right or all wrong. */
+function answerAllQuick(round: Round, { wrong = false } = {}) {
+  for (const q of round.quick) answerQuick(q, { right: !wrong })
+}
+
+/** The pairs on the study screen, as symbol name and number. */
+function shownPairs() {
+  return within(pairList()!)
+    .getAllByRole('listitem')
+    .map((item) => ({
+      name: within(item).getByRole('img').getAttribute('aria-label'),
+      number: Number(item.querySelector('.symbols-number')?.textContent),
+    }))
+}
+
+const expectedPairs = (round: Round) => round.pairs.map((p) => ({ name: SYMBOLS[p.symbol], number: p.number }))
+
 describe('SymbolsGame', () => {
   // Symbols is part of the Memory category, so a fresh guest gets the daily seed.
   const rounds = createRounds(`symbols:${TODAY}`)
-  const start = () => renderWithApp(<SymbolsGame />, { state: createGuestState(TODAY), route: '/play/memory/symbols' })
+  const start = (state: AppState = createGuestState(TODAY)) =>
+    renderWithApp(<SymbolsGame />, { state, route: '/play/memory/symbols' })
+  /** Starts the game inside routes, so moving to the results page can be seen. */
+  const startWithRoutes = () =>
+    renderWithApp(
+      <Routes>
+        <Route path="/play/memory/symbols" element={<SymbolsGame />} />
+        <Route path="/results" element={<p>Results page</p>} />
+      </Routes>,
+      { state: createGuestState(TODAY), route: '/play/memory/symbols' },
+    )
 
+  /**
+   * Answers every symbol in one round, waiting `thinkMs` before each answer. It waits exactly the
+   * feedback pause after each one, so the next symbol's time starts at zero. If `wrongAt` includes
+   * the last question, the game ends on that answer and the finish pause is left to the test.
+   */
+  function playRound(round: Round, { first = 0, wrongAt = [] as number[], thinkMs = 0, last = false } = {}) {
+    round.questions.forEach((q, i) => {
+      const wrong = wrongAt.includes(first + i)
+      wait(thinkMs)
+      click(String(wrong ? wrongNumber(q.number) : q.number))
+      if (!(last && i === round.questions.length - 1)) wait(wrong ? FEEDBACK_MS.wrong : FEEDBACK_MS.right)
+    })
+  }
+
+  /**
+   * Plays the whole game. `wrongAt` lists which of the 18 symbols (counting from 0) to miss.
+   * Stops right after the last answer, before the pause that saves the result.
+   */
+  function playAll({ wrongAt = [] as number[], thinkMs = 1000, quickWrong = false } = {}) {
+    let first = 0
+    rounds.forEach((round, r) => {
+      click('I’ve got them')
+      answerAllQuick(round, { wrong: quickWrong })
+      playRound(round, { first, wrongAt, thinkMs, last: r === rounds.length - 1 })
+      first += round.questions.length
+    })
+  }
+
+  const savedResult = (actions: ReturnType<typeof start>['actions']) => vi.mocked(actions.recordResult).mock.calls[0][0]
+
+    describe('task switching', () => {
+    it.each([
+      ['Enter', 'Enter'],
+      ['Space', ' '],
+    ])('moves on from studying with %s', (_, key) => {
+      start()
+      press(key)
+      expect(pairList()).not.toBeInTheDocument()
+      expect(screen.getByTestId('symbols-distractor')).toBeInTheDocument()
+    })
+
+    it('gives a bigger round more time to study', () => {
+      start()
+      getToRecall(rounds[0])
+      playRound(rounds[0])
+      // Round 2 has 4 pairs, and its study time started when the last mark of round 1 went away.
+      expect(screen.getByText('Round 2 of 4 · 4 pairs')).toBeInTheDocument()
+      wait(4 * STUDY_MS_PER_PAIR - 1)
+      expect(pairList()).toBeInTheDocument()
+      wait(1)
+      expect(pairList()).not.toBeInTheDocument()
+      expect(screen.getByTestId('symbols-distractor')).toBeInTheDocument()
+    })
+
+    it('cancels the study timer when the player moves on early', () => {
+      start()
+      getToRecall(rounds[0])
+      // If the old timer were still set, it would throw the player back to the quick questions.
+      wait(3 * STUDY_MS_PER_PAIR)
+      expect(screen.getByText(RECALL_PROMPT)).toBeInTheDocument()
+      expect(screen.queryByTestId('symbols-distractor')).not.toBeInTheDocument()
+    })
+
+    it('no longer takes the old O and E keys for the quick questions', () => {
+      start()
+      press('Enter')
+      for (const key of ['o', 'e', 'O', 'E']) press(key)
+      expect(screen.getByText(quickPrompt(rounds[0].quick[0]))).toBeInTheDocument()
+      expect(screen.getByTestId('symbols-distractor')).toHaveTextContent(String(rounds[0].quick[0].n))
+    })
+
+    it('moves on after wrong quick answers, adding only their penalties to the clock', () => {
+      start()
+      click('I’ve got them')
+      answerAllQuick(rounds[0], { wrong: true })
+      expect(screen.getByText(RECALL_PROMPT)).toBeInTheDocument()
+      expect(timer()).toHaveAccessibleName(`Time 0:${QUICK_PER_ROUND * MISTAKE_PENALTY_SECONDS}`)
+    })
+
+    it('changes the prompt with each part of the round', () => {
+      start()
+      expect(screen.getByText(STUDY_PROMPT)).toBeInTheDocument()
+      click('I’ve got them')
+      expect(screen.getByText(quickPrompt(rounds[0].quick[0]))).toBeInTheDocument()
+      answerAllQuick(rounds[0])
+      expect(screen.getByText(RECALL_PROMPT)).toBeInTheDocument()
+      expect(screen.queryByText(STUDY_PROMPT)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('recall questions', () => {
+    it('offers a button for each number from 1 to 9', () => {
+      start()
+      getToRecall(rounds[0])
+      const buttons = within(screen.getByRole('group', { name: 'Number' })).getAllByRole('button')
+      expect(buttons.map((b) => b.textContent)).toEqual(DIGITS.map(String))
+    })
+
+    it('marks the wrong pick and shows the right number after a miss', () => {
+      start()
+      getToRecall(rounds[0])
+      const q = rounds[0].questions[0]
+      const wrong = wrongNumber(q.number)
+      click(String(wrong))
+
+      expect(screen.getByRole('status')).toHaveTextContent(`✗ It was ${q.number}`)
+      expect(screen.getByRole('button', { name: String(q.number) })).toHaveClass('is-answer')
+      expect(screen.getByRole('button', { name: String(wrong) })).toHaveClass('is-chosen')
+      expect(screen.getByRole('status').closest('.symbols-card')).toHaveClass('is-wrong')
+    })
+
+    it('marks only the chosen number after a right answer', () => {
+      start()
+      getToRecall(rounds[0])
+      const q = rounds[0].questions[0]
+      click(String(q.number))
+
+      const button = screen.getByRole('button', { name: String(q.number) })
+      expect(button).toHaveClass('is-chosen')
+      expect(button).not.toHaveClass('is-answer')
+      expect(screen.getByRole('status').closest('.symbols-card')).toHaveClass('is-right')
+    })
+
+    it('ignores more answers while the mark is showing', () => {
+      start()
+      getToRecall(rounds[0])
+      const q = rounds[0].questions[0]
+      click(String(wrongNumber(q.number)))
+      click(String(q.number))
+      press(String(q.number))
+
+      expect(progress()).toHaveAttribute('aria-valuenow', '1')
+      expect(screen.getByText('0 correct')).toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent(`✗ It was ${q.number}`)
+    })
+
+    it('moves on quickly after a right answer', () => {
+      start()
+      getToRecall(rounds[0])
+      const [first, second] = rounds[0].questions
+      click(String(first.number))
+      wait(FEEDBACK_MS.right - 1)
+      expect(screen.getByRole('status')).toHaveTextContent('✓ Correct')
+      wait(1)
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+      expect(screen.getByRole('img', { name: SYMBOLS[second.symbol] })).toBeInTheDocument()
+    })
+
+    it('keeps a miss up longer, so the answer can be read', () => {
+      start()
+      getToRecall(rounds[0])
+      const [first, second] = rounds[0].questions
+      click(String(wrongNumber(first.number)))
+      wait(FEEDBACK_MS.wrong - 1)
+      expect(screen.getByRole('status')).toHaveTextContent(`✗ It was ${first.number}`)
+      wait(1)
+      expect(screen.getByRole('img', { name: SYMBOLS[second.symbol] })).toBeInTheDocument()
+    })
+
+    it('counts answers on the progress bar and only right ones as correct', () => {
+      start()
+      getToRecall(rounds[0])
+      const [first, second] = rounds[0].questions
+      expect(progress()).toHaveAttribute('aria-valuemax', String(QUESTION_COUNT))
+      expect(progress()).toHaveAttribute('aria-valuenow', '0')
+
+      click(String(wrongNumber(first.number)))
+      expect(progress()).toHaveAttribute('aria-valuenow', '1')
+      expect(screen.getByText('0 correct')).toBeInTheDocument()
+      wait(FEEDBACK_MS.wrong)
+
+      click(String(second.number))
+      expect(progress()).toHaveAttribute('aria-valuenow', '2')
+      expect(screen.getByText('1 correct')).toBeInTheDocument()
+    })
+  })
+
+  describe('keyboard edge cases', () => {
+    it('ignores number keys while studying and during the quick questions', () => {
+      start()
+      for (const n of DIGITS) press(String(n))
+      expect(pairList()).toBeInTheDocument()
+
+      press('Enter')
+      for (const n of DIGITS) press(String(n))
+      expect(screen.getByText(quickPrompt(rounds[0].quick[0]))).toBeInTheDocument()
+
+      answerAllQuick(rounds[0])
+      expect(progress()).toHaveAttribute('aria-valuenow', '0')
+    })
+
+    it('ignores Enter during the quick questions', () => {
+      start()
+      press('Enter')
+      press('Enter')
+      // Enter didn't answer anything, so after four of the five answers the last question is showing.
+      rounds[0].quick.slice(0, -1).forEach((q) => answerQuick(q))
+      expect(screen.getByTestId('symbols-distractor')).toHaveTextContent(String(rounds[0].quick.at(-1)!.n))
+    })
+
+    it('ignores O and E during recall', () => {
+      start()
+      getToRecall(rounds[0])
+      press('o')
+      press('e')
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+      expect(progress()).toHaveAttribute('aria-valuenow', '0')
+    })
+
+    it('ignores the 0 key, since no symbol stands for 0', () => {
+      start()
+      getToRecall(rounds[0])
+      press('0')
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+      expect(progress()).toHaveAttribute('aria-valuenow', '0')
+    })
+
+    it('ignores keys held with Ctrl, Cmd or Alt, and repeats from a held key', () => {
+      start()
+      press('Enter', { ctrlKey: true })
+      expect(pairList()).toBeInTheDocument()
+      press('Enter')
+      answerAllQuick(rounds[0])
+
+      const key = String(rounds[0].questions[0].number)
+      press(key, { ctrlKey: true })
+      press(key, { metaKey: true })
+      press(key, { altKey: true })
+      press(key, { repeat: true })
+      expect(progress()).toHaveAttribute('aria-valuenow', '0')
+
+      press(key)
+      expect(screen.getByRole('status')).toHaveTextContent('✓ Correct')
+    })
+  })
+
+  describe('clock and penalties', () => {
+    it('does not time studying or the odd-or-even task', () => {
+      start()
+      wait(3000)
+      expect(timer()).toHaveAccessibleName('Time 0:00')
+      click('I’ve got them')
+      wait(5000)
+      expect(timer()).toHaveAccessibleName('Time 0:00')
+    })
+
+    it('runs the clock while a symbol waits for an answer', () => {
+      start()
+      getToRecall(rounds[0])
+      wait(5000)
+      expect(timer()).toHaveAccessibleName('Time 0:05')
+    })
+
+    it('stops the clock while the mark is showing', () => {
+      start()
+      getToRecall(rounds[0])
+      wait(2600)
+      click(String(rounds[0].questions[0].number))
+      // A running clock would pass 3 seconds here.
+      wait(FEEDBACK_MS.right - 1)
+      expect(timer()).toHaveAccessibleName('Time 0:02')
+    })
+
+    it('adds 3 seconds for each wrong answer', () => {
+      start()
+      getToRecall(rounds[0])
+      const [first, second] = rounds[0].questions
+      wait(2000)
+      click(String(wrongNumber(first.number)))
+      expect(timer()).toHaveAccessibleName(`Time 0:0${2 + MISTAKE_PENALTY_SECONDS}`)
+      expect(timer()).toHaveTextContent(`+${MISTAKE_PENALTY_SECONDS}s`)
+
+      wait(FEEDBACK_MS.wrong)
+      click(String(wrongNumber(second.number)))
+      expect(timer()).toHaveAccessibleName(`Time 0:0${2 + 2 * MISTAKE_PENALTY_SECONDS}`)
+    })
+  })
+
+  describe('scoring and finishing', () => {
+    it('saves a perfect game with exact times and points', () => {
+      const { actions } = start()
+      playAll({ thinkMs: 1000 })
+      wait(FINISH_MS)
+
+      expect(actions.recordResult).toHaveBeenCalledOnce()
+      const result = savedResult(actions)
+      expect(result).toMatchObject({
+        gameId: 'symbols',
+        highlight: `${QUESTION_COUNT}/${QUESTION_COUNT}`,
+        durationSec: QUESTION_COUNT,
+        points: symbolsPoints({ seconds: QUESTION_COUNT }),
+        playedAt: TODAY,
+      })
+      expect(result.points).toBe(1182)
+      expect(result.stats).toEqual([`${QUESTION_COUNT} of ${QUESTION_COUNT} remembered`, '1.00s per answer', '0:18', 'No mistakes'])
+      expect(result.details).toEqual({
+        correct: QUESTION_COUNT,
+        wrong: 0,
+        rounds: 4,
+        maxPairs: 6,
+        avgResponseMs: 1000,
+        quickRight: rounds.length * QUICK_PER_ROUND,
+        quickWrong: 0,
+      })
+    })
+
+    it('saves a game with every symbol wrong at the lowest finished score', () => {
+      const { actions } = start()
+      playAll({ thinkMs: 3000, wrongAt: Array.from({ length: QUESTION_COUNT }, (_, i) => i) })
+      wait(FINISH_MS)
+
+      const result = savedResult(actions)
+      const penalty = QUESTION_COUNT * MISTAKE_PENALTY_SECONDS
+      expect(result.durationSec).toBe(3 * QUESTION_COUNT + penalty)
+      expect(result.points).toBe(750)
+      expect(result.highlight).toBe(`0/${QUESTION_COUNT}`)
+      expect(result.stats).toEqual([`0 of ${QUESTION_COUNT} remembered`, '3.00s per answer', '1:48', '18 wrong answers'])
+      expect(result.details).toMatchObject({ correct: 0, wrong: QUESTION_COUNT })
+    })
+
+    it('charges 3 seconds for every wrong quick answer', () => {
+      const { actions } = start()
+      playAll({ thinkMs: 1000, quickWrong: true })
+      wait(FINISH_MS)
+
+      const result = savedResult(actions)
+      const quickAsked = rounds.length * QUICK_PER_ROUND
+      expect(result.details).toMatchObject({ quickRight: 0, quickWrong: quickAsked, wrong: 0 })
+      expect(result.durationSec).toBe(QUESTION_COUNT + quickAsked * MISTAKE_PENALTY_SECONDS)
+      expect(result.points).toBe(symbolsPoints({ seconds: QUESTION_COUNT, wrongQuick: quickAsked }))
+      expect(result.points).toBe(822)
+      expect(result.stats).toEqual([`${QUESTION_COUNT} of ${QUESTION_COUNT} remembered`, '1.00s per answer', '1:18', '20 wrong quick answers'])
+    })
+
+    it('waits a moment on the last answer before saving', () => {
+      const { actions } = start()
+      playAll()
+      expect(screen.getByRole('status')).toHaveTextContent('✓ Correct')
+      wait(FINISH_MS - 1)
+      expect(actions.recordResult).not.toHaveBeenCalled()
+      wait(1)
+      expect(actions.recordResult).toHaveBeenCalledOnce()
+    })
+
+    it('goes to the results page after saving', () => {
+      startWithRoutes()
+      playAll()
+      wait(FINISH_MS)
+      expect(screen.getByText('Results page')).toBeInTheDocument()
+    })
+
+    it('ignores answers after the last symbol and saves only once', () => {
+      const { actions } = start()
+      playAll()
+      for (const n of DIGITS) {
+        press(String(n))
+        click(String(n))
+      }
+      expect(progress()).toHaveAttribute('aria-valuenow', String(QUESTION_COUNT))
+      wait(FINISH_MS * 3)
+      expect(actions.recordResult).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe('daily and practice rounds', () => {
+    it('deals the daily pairs while the Memory category is still to play', () => {
+      start()
+      expect(screen.getByText('Game 1 of 3 · Symbols')).toBeInTheDocument()
+      expect(shownPairs()).toEqual(expectedPairs(createRounds(`symbols:${TODAY}`)[0]))
+    })
+
+    it('switches to practice once Symbols is done today', () => {
+      start({ ...createGuestState(TODAY), todayResults: { symbols: makeResult('symbols') }, gamesPlayed: 1 })
+      expect(screen.getAllByText('Practice · Symbols').length).toBeGreaterThan(0)
+      expect(shownPairs()).toEqual(expectedPairs(createRounds(`symbols:${TODAY}:1`)[0]))
+    })
+
+    it('switches to practice once another Memory game is done, with pairs based on games played', () => {
+      start({ ...createGuestState(TODAY), todayResults: { memory: makeResult('memory') }, gamesPlayed: 3 })
+      expect(screen.getAllByText('Practice · Symbols').length).toBeGreaterThan(0)
+      expect(shownPairs()).toEqual(expectedPairs(createRounds(`symbols:${TODAY}:3`)[0]))
+    })
+  })
+  
   it('shows the first three pairs to study', () => {
     start()
     const pairs = within(screen.getByRole('list', { name: 'Pairs to remember' })).getAllByRole('listitem')
