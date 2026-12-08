@@ -2,13 +2,21 @@
 import { describe, expect, it } from 'vitest'
 import {
   createRounds,
+  digitSum,
   DIGITS,
-  DISTRACTORS_PER_ROUND,
+  isLeftAnswer,
   isOdd,
+  isPrime,
+  isSquare,
   PAIRS_PER_ROUND,
   QUESTION_COUNT,
+  QUICK_KINDS,
+  QUICK_PER_ROUND,
+  quickChoices,
+  quickPrompt,
   summarize,
   SYMBOLS,
+  type QuickQuestion,
 } from './rounds.ts'
 
 describe('isOdd', () =>{
@@ -101,14 +109,83 @@ describe('createRounds', () => {
     expect(usedSymbols.size).toBe(Object.keys(SYMBOLS).length)
   })
 
-  it('gives each round two-digit odd-or-even numbers, both odd and even', () => {
-    const all = seeds.flatMap((seed) => createRounds(seed).flatMap((r) => r.distractors))
+  it('asks five quick questions a round, each of a different kind, about two-digit numbers', () => {
     for (const seed of seeds) {
-      for (const round of createRounds(seed)) expect(round.distractors).toHaveLength(DISTRACTORS_PER_ROUND)
+      for (const round of createRounds(seed)) {
+        expect(round.quick).toHaveLength(QUICK_PER_ROUND)
+        expect(new Set(round.quick.map((q) => q.kind)).size).toBe(QUICK_PER_ROUND)
+        for (const q of round.quick) {
+          expect(q.n).toBeGreaterThanOrEqual(10)
+          expect(q.n).toBeLessThanOrEqual(99)
+          if (q.kind === 'compare') expect(q.n).not.toBe(q.k)
+        }
+      }
     }
-    expect(all.every((n) => n >= 10 && n <= 99)).toBe(true)
-    expect(all.some(isOdd)).toBe(true)
-    expect(all.some((n) => !isOdd(n))).toBe(true)
+  })
+
+  it('uses every kind, and each kind comes up with both answers', () => {
+    const all = seeds.flatMap((seed) => createRounds(seed).flatMap((r) => r.quick))
+    for (const kind of QUICK_KINDS) {
+      const ofKind = all.filter((q) => q.kind === kind)
+      expect(ofKind.some(isLeftAnswer)).toBe(true)
+      expect(ofKind.some((q) => !isLeftAnswer(q))).toBe(true)
+    }
+  })
+
+  it('makes rare answers like prime and square about as likely as their opposites', () => {
+    const all = seeds.flatMap((seed) => createRounds(seed).flatMap((r) => r.quick))
+    for (const kind of QUICK_KINDS) {
+      const ofKind = all.filter((q) => q.kind === kind)
+      const leftShare = ofKind.filter(isLeftAnswer).length / ofKind.length
+      expect(leftShare).toBeGreaterThan(0.3)
+      expect(leftShare).toBeLessThan(0.7)
+    }
+  })
+
+  it('mixes up which kind comes first', () => {
+    const firstKinds = new Set(seeds.map((seed) => createRounds(seed)[0].quick[0].kind))
+    expect(firstKinds.size).toBeGreaterThan(3)
+  })
+})
+
+describe('quick questions', () => {
+  const q = (kind: QuickQuestion['kind'], n: number, k = 0): QuickQuestion => ({ kind, n, k })
+
+  it('knows primes, squares and digit sums', () => {
+    expect([11, 37, 53, 97].every(isPrime)).toBe(true)
+    expect([10, 25, 49, 51, 57, 91].some(isPrime)).toBe(false)
+    expect([16, 49, 81].every(isSquare)).toBe(true)
+    expect([15, 50, 80].some(isSquare)).toBe(false)
+    expect(digitSum(73)).toBe(10)
+    expect(digitSum(99)).toBe(18)
+  })
+
+  it('takes the left button as the answer only when it is true', () => {
+    expect(isLeftAnswer(q('oddEven', 37))).toBe(true)
+    expect(isLeftAnswer(q('oddEven', 46))).toBe(false)
+    expect(isLeftAnswer(q('prime', 37))).toBe(true)
+    expect(isLeftAnswer(q('prime', 51))).toBe(false)
+    expect(isLeftAnswer(q('multiple', 52, 4))).toBe(true)
+    expect(isLeftAnswer(q('multiple', 52, 3))).toBe(false)
+    expect(isLeftAnswer(q('compare', 68, 50))).toBe(true)
+    expect(isLeftAnswer(q('compare', 32, 50))).toBe(false)
+    expect(isLeftAnswer(q('square', 49))).toBe(true)
+    expect(isLeftAnswer(q('square', 48))).toBe(false)
+    expect(isLeftAnswer(q('digitSum', 74, 10))).toBe(true)
+    expect(isLeftAnswer(q('digitSum', 73, 10))).toBe(false)
+  })
+
+  it('words each kind with its own question and buttons', () => {
+    expect(quickPrompt(q('oddEven', 46))).toBe('Odd or even?')
+    expect(quickChoices(q('oddEven', 46))).toEqual(['Odd', 'Even'])
+    expect(quickChoices(q('prime', 37))).toEqual(['Prime', 'Not prime'])
+    expect(quickPrompt(q('multiple', 52, 4))).toBe('Is it a multiple of 4?')
+    expect(quickChoices(q('multiple', 52, 4))).toEqual(['Multiple of 4', 'Not a multiple'])
+    expect(quickChoices(q('compare', 68, 50))).toEqual(['More than 50', 'Less than 50'])
+    expect(quickChoices(q('square', 49))).toEqual(['Square', 'Not square'])
+    expect(quickChoices(q('digitSum', 73, 10))).toEqual(['More than 10', '10 or less'])
+    const prompts = new Set(QUICK_KINDS.map((kind) => quickPrompt(q(kind, 20, 5))))
+    expect(prompts.size).toBe(QUICK_KINDS.length)
   })
 })
 

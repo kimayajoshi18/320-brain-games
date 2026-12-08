@@ -41,7 +41,7 @@ describe('memoryPoints and numbersPoints', () => {
 })
 
 describe('symbolsPoints', () => {
-  it('uses the same scale as the other games', () => {
+  it('counts a wrong number and a wrong quick answer as 3 seconds each', () => {
     expect(symbolsPoints({ seconds: 0 })).toBe(1290)
     expect(symbolsPoints({ seconds: 60 })).toBe(930)
     expect(symbolsPoints({ seconds: 90 })).toBe(750)
@@ -74,3 +74,5 @@ describe('unfinishedPoints', () => {
     expect(unfinishedPoints(2)).toBe(750)
   })
 })
+
+

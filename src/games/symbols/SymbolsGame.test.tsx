@@ -7,7 +7,19 @@ import { createGuestState } from '../../state/store.ts'
 import type { AppState } from '../../state/types.ts'
 import { makeResult, TODAY } from '../../test/fixtures.ts'
 import { renderWithApp } from '../../test/render.tsx'
-import { createRounds, DIGITS, isOdd, QUESTION_COUNT, SYMBOLS, type Round } from './rounds.ts'
+//import { createRounds, DIGITS, isOdd, QUESTION_COUNT, SYMBOLS, type Round } from './rounds.ts'
+import {
+  createRounds,
+  DIGITS,
+  isLeftAnswer,
+  QUESTION_COUNT,
+  QUICK_PER_ROUND,
+  quickChoices,
+  quickPrompt,
+  SYMBOLS,
+  type QuickQuestion,
+  type Round,
+} from './rounds.ts'
 import SymbolsGame, { STUDY_MS_PER_PAIR } from './SymbolsGame.tsx'
 
 beforeEach(() => vi.useFakeTimers())
@@ -15,10 +27,16 @@ afterEach(() => vi.useRealTimers())
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 
-/** Moves on from studying and answers the odd-or-even questions correctly. */
-function getToRecall(round: Round) {
+/** Clicks the button for a quick question: the right answer, or the other one. */
+function answerQuick(q: QuickQuestion, { right = true } = {}) {
+  const [left, other] = quickChoices(q)
+  click(isLeftAnswer(q) === right ? left : other)
+}
+
+/** Moves on from studying and answers the quick questions, getting the ones at `wrongAt` wrong. */
+function getToRecall(round: Round, wrongAt: number[] = []) {
   click('I’ve got them')
-  for (const n of round.distractors) click(isOdd(n) ? /^Odd/ : /^Even/)
+  round.quick.forEach((q, i) => answerQuick(q, { right: !wrongAt.includes(i) }))
 }
 
 /** Picks a number, then lets the right/wrong mark finish. */
@@ -34,13 +52,10 @@ const FEEDBACK_MS = { right: 450, wrong: 900 }
 const FINISH_MS = 900
 
 // A day on which Symbol Recall is one of the daily games.
-const DAILY_DAY = '2026-12-01'
-
 const press = (key: string, options: Partial<KeyboardEventInit> = {}) => fireEvent.keyDown(window, { key, ...options })
 const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
 
 const STUDY_PROMPT = 'Remember which number goes with each symbol.'
-const ODD_EVEN_PROMPT = 'Quick: is this number odd or even?'
 const RECALL_PROMPT = 'Which number went with this symbol?'
 
 const pairList = () => screen.queryByRole('list', { name: 'Pairs to remember' })
@@ -48,8 +63,9 @@ const progress = () => screen.getByRole('progressbar', { name: 'Symbols answered
 const timer = () => screen.getByRole('timer')
 
 /** Answers the odd-or-even questions, all right or all wrong. */
-function answerOddEven(round: Round, { wrong = false } = {}) {
-  for (const n of round.distractors) click(isOdd(n) !== wrong ? /^Odd/ : /^Even/)
+/** Answers all of a round's quick questions, all right or all wrong. */
+function answerAllQuick(round: Round, { wrong = false } = {}) {
+  for (const q of round.quick) answerQuick(q, { right: !wrong })
 }
 
 /** The pairs on the study screen, as symbol name and number. */
@@ -65,20 +81,18 @@ function shownPairs() {
 const expectedPairs = (round: Round) => round.pairs.map((p) => ({ name: SYMBOLS[p.symbol], number: p.number }))
 
 describe('SymbolsGame', () => {
-  // TODAY is before Symbol Recall joined the daily games, so a guest gets the practice seed for 0 games played.
-  const rounds = createRounds(`symbols:${TODAY}:0`)
-  //const start = () => renderWithApp(<SymbolsGame />, { state: createGuestState(TODAY), route: '/play/symbols' })
+  // Symbols is part of the Memory category, so a fresh guest gets the daily seed.
+  const rounds = createRounds(`symbols:${TODAY}`)
   const start = (state: AppState = createGuestState(TODAY)) =>
-    renderWithApp(<SymbolsGame />, { state, route: '/play/symbols' })
-
+    renderWithApp(<SymbolsGame />, { state, route: '/play/memory/symbols' })
   /** Starts the game inside routes, so moving to the results page can be seen. */
   const startWithRoutes = () =>
     renderWithApp(
       <Routes>
-        <Route path="/play/symbols" element={<SymbolsGame />} />
+        <Route path="/play/memory/symbols" element={<SymbolsGame />} />
         <Route path="/results" element={<p>Results page</p>} />
       </Routes>,
-      { state: createGuestState(TODAY), route: '/play/symbols' },
+      { state: createGuestState(TODAY), route: '/play/memory/symbols' },
     )
 
   /**
@@ -99,11 +113,11 @@ describe('SymbolsGame', () => {
    * Plays the whole game. `wrongAt` lists which of the 18 symbols (counting from 0) to miss.
    * Stops right after the last answer, before the pause that saves the result.
    */
-  function playAll({ wrongAt = [] as number[], thinkMs = 1000, oddEvenWrong = false } = {}) {
+  function playAll({ wrongAt = [] as number[], thinkMs = 1000, quickWrong = false } = {}) {
     let first = 0
     rounds.forEach((round, r) => {
       click('I’ve got them')
-      answerOddEven(round, { wrong: oddEvenWrong })
+      answerAllQuick(round, { wrong: quickWrong })
       playRound(round, { first, wrongAt, thinkMs, last: r === rounds.length - 1 })
       first += round.questions.length
     })
@@ -138,49 +152,34 @@ describe('SymbolsGame', () => {
     it('cancels the study timer when the player moves on early', () => {
       start()
       getToRecall(rounds[0])
-      // If the old timer were still set, it would throw the player back to the odd-or-even task.
+      // If the old timer were still set, it would throw the player back to the quick questions.
       wait(3 * STUDY_MS_PER_PAIR)
       expect(screen.getByText(RECALL_PROMPT)).toBeInTheDocument()
       expect(screen.queryByTestId('symbols-distractor')).not.toBeInTheDocument()
     })
 
-    it('shows each odd-or-even number in turn, then asks for the symbols', () => {
-      start()
-      click('I’ve got them')
-      rounds[0].distractors.forEach((n) => {
-        expect(screen.getByText(ODD_EVEN_PROMPT)).toBeInTheDocument()
-        expect(screen.getByTestId('symbols-distractor')).toHaveTextContent(String(n))
-        click(isOdd(n) ? /^Odd/ : /^Even/)
-      })
-      expect(screen.queryByTestId('symbols-distractor')).not.toBeInTheDocument()
-      expect(screen.getByText(RECALL_PROMPT)).toBeInTheDocument()
-    })
-
-    it('takes the O and E keys in either case', () => {
+    it('no longer takes the old O and E keys for the quick questions', () => {
       start()
       press('Enter')
-      rounds[0].distractors.forEach((n, i) => {
-        const key = isOdd(n) ? 'o' : 'e'
-        press(i % 2 ? key.toUpperCase() : key)
-      })
-      expect(screen.getByText(RECALL_PROMPT)).toBeInTheDocument()
+      for (const key of ['o', 'e', 'O', 'E']) press(key)
+      expect(screen.getByText(quickPrompt(rounds[0].quick[0]))).toBeInTheDocument()
+      expect(screen.getByTestId('symbols-distractor')).toHaveTextContent(String(rounds[0].quick[0].n))
     })
 
-    it('moves on after a wrong odd-or-even answer without a time penalty', () => {
+    it('moves on after wrong quick answers, adding only their penalties to the clock', () => {
       start()
       click('I’ve got them')
-      answerOddEven(rounds[0], { wrong: true })
+      answerAllQuick(rounds[0], { wrong: true })
       expect(screen.getByText(RECALL_PROMPT)).toBeInTheDocument()
-      expect(timer()).toHaveAccessibleName('Time 0:00')
-      expect(timer()).not.toHaveTextContent('+')
+      expect(timer()).toHaveAccessibleName(`Time 0:${QUICK_PER_ROUND * MISTAKE_PENALTY_SECONDS}`)
     })
 
     it('changes the prompt with each part of the round', () => {
       start()
       expect(screen.getByText(STUDY_PROMPT)).toBeInTheDocument()
       click('I’ve got them')
-      expect(screen.getByText(ODD_EVEN_PROMPT)).toBeInTheDocument()
-      answerOddEven(rounds[0])
+      expect(screen.getByText(quickPrompt(rounds[0].quick[0]))).toBeInTheDocument()
+      answerAllQuick(rounds[0])
       expect(screen.getByText(RECALL_PROMPT)).toBeInTheDocument()
       expect(screen.queryByText(STUDY_PROMPT)).not.toBeInTheDocument()
     })
@@ -274,28 +273,26 @@ describe('SymbolsGame', () => {
   })
 
   describe('keyboard edge cases', () => {
-    it('ignores number keys while studying and during the odd-or-even task', () => {
+    it('ignores number keys while studying and during the quick questions', () => {
       start()
       for (const n of DIGITS) press(String(n))
       expect(pairList()).toBeInTheDocument()
 
       press('Enter')
       for (const n of DIGITS) press(String(n))
-      expect(screen.getByText(ODD_EVEN_PROMPT)).toBeInTheDocument()
+      expect(screen.getByText(quickPrompt(rounds[0].quick[0]))).toBeInTheDocument()
 
-      answerOddEven(rounds[0])
+      answerAllQuick(rounds[0])
       expect(progress()).toHaveAttribute('aria-valuenow', '0')
     })
 
-    it('ignores Enter during the odd-or-even task', () => {
+    it('ignores Enter during the quick questions', () => {
       start()
       press('Enter')
       press('Enter')
-      // Enter didn't answer anything, so after two of the three answers the task is still on.
-      const [a, b] = rounds[0].distractors
-      click(isOdd(a) ? /^Odd/ : /^Even/)
-      click(isOdd(b) ? /^Odd/ : /^Even/)
-      expect(screen.getByText(ODD_EVEN_PROMPT)).toBeInTheDocument()
+      // Enter didn't answer anything, so after four of the five answers the last question is showing.
+      rounds[0].quick.slice(0, -1).forEach((q) => answerQuick(q))
+      expect(screen.getByTestId('symbols-distractor')).toHaveTextContent(String(rounds[0].quick.at(-1)!.n))
     })
 
     it('ignores O and E during recall', () => {
@@ -320,7 +317,7 @@ describe('SymbolsGame', () => {
       press('Enter', { ctrlKey: true })
       expect(pairList()).toBeInTheDocument()
       press('Enter')
-      answerOddEven(rounds[0])
+      answerAllQuick(rounds[0])
 
       const key = String(rounds[0].questions[0].number)
       press(key, { ctrlKey: true })
@@ -399,7 +396,8 @@ describe('SymbolsGame', () => {
         rounds: 4,
         maxPairs: 6,
         avgResponseMs: 1000,
-        oddEvenRight: 12,
+        quickRight: rounds.length * QUICK_PER_ROUND,
+        quickWrong: 0,
       })
     })
 
@@ -417,15 +415,18 @@ describe('SymbolsGame', () => {
       expect(result.details).toMatchObject({ correct: 0, wrong: QUESTION_COUNT })
     })
 
-    it('counts wrong odd-or-even answers in the result without costing points', () => {
+    it('charges 3 seconds for every wrong quick answer', () => {
       const { actions } = start()
-      playAll({ thinkMs: 1000, oddEvenWrong: true })
+      playAll({ thinkMs: 1000, quickWrong: true })
       wait(FINISH_MS)
 
       const result = savedResult(actions)
-      expect(result.details).toMatchObject({ oddEvenRight: 0, wrong: 0 })
-      expect(result.durationSec).toBe(QUESTION_COUNT)
-      expect(result.points).toBe(symbolsPoints({ seconds: QUESTION_COUNT }))
+      const quickAsked = rounds.length * QUICK_PER_ROUND
+      expect(result.details).toMatchObject({ quickRight: 0, quickWrong: quickAsked, wrong: 0 })
+      expect(result.durationSec).toBe(QUESTION_COUNT + quickAsked * MISTAKE_PENALTY_SECONDS)
+      expect(result.points).toBe(symbolsPoints({ seconds: QUESTION_COUNT, wrongQuick: quickAsked }))
+      expect(result.points).toBe(822)
+      expect(result.stats).toEqual([`${QUESTION_COUNT} of ${QUESTION_COUNT} remembered`, '1.00s per answer', '1:18', '20 wrong quick answers'])
     })
 
     it('waits a moment on the last answer before saving', () => {
@@ -459,23 +460,22 @@ describe('SymbolsGame', () => {
   })
 
   describe('daily and practice rounds', () => {
-    it('deals the daily pairs for the day when Symbols is one of the daily games', () => {
-      start(createGuestState(DAILY_DAY))
-      expect(screen.getByText('Game 1 of 5 · Symbols')).toBeInTheDocument()
-      expect(shownPairs()).toEqual(expectedPairs(createRounds(`symbols:${DAILY_DAY}`)[0]))
+    it('deals the daily pairs while the Memory category is still to play', () => {
+      start()
+      expect(screen.getByText('Game 1 of 3 · Symbols')).toBeInTheDocument()
+      expect(shownPairs()).toEqual(expectedPairs(createRounds(`symbols:${TODAY}`)[0]))
     })
 
-    it('deals fresh practice pairs based on how many games have been played', () => {
-      start({ ...createGuestState(TODAY), gamesPlayed: 3 })
+    it('switches to practice once Symbols is done today', () => {
+      start({ ...createGuestState(TODAY), todayResults: { symbols: makeResult('symbols') }, gamesPlayed: 1 })
+      expect(screen.getAllByText('Practice · Symbols').length).toBeGreaterThan(0)
+      expect(shownPairs()).toEqual(expectedPairs(createRounds(`symbols:${TODAY}:1`)[0]))
+    })
+
+    it('switches to practice once another Memory game is done, with pairs based on games played', () => {
+      start({ ...createGuestState(TODAY), todayResults: { memory: makeResult('memory') }, gamesPlayed: 3 })
       expect(screen.getAllByText('Practice · Symbols').length).toBeGreaterThan(0)
       expect(shownPairs()).toEqual(expectedPairs(createRounds(`symbols:${TODAY}:3`)[0]))
-    })
-
-    it('switches to practice once the daily game is done', () => {
-      const state = { ...createGuestState(DAILY_DAY), todayResults: { symbols: makeResult('symbols') }, gamesPlayed: 1 }
-      start(state)
-      expect(screen.getAllByText('Practice · Symbols').length).toBeGreaterThan(0)
-      expect(shownPairs()).toEqual(expectedPairs(createRounds(`symbols:${DAILY_DAY}:1`)[0]))
     })
   })
   
@@ -488,18 +488,42 @@ describe('SymbolsGame', () => {
       expect(pairs[i]).toHaveTextContent(String(p.number))
     })
     expect(screen.getByText('Round 1 of 4 · 3 pairs')).toBeInTheDocument()
-    expect(screen.getAllByText('Practice · Symbols').length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/of 3 · Symbols/).length).toBeGreaterThan(0)
   })
 
-  it('hides the pairs behind an odd-or-even task, then asks for each symbol', () => {
+  it('hides the pairs behind five quick questions, then asks for each symbol', () => {
     start()
     click('I’ve got them')
     expect(screen.queryByRole('list', { name: 'Pairs to remember' })).not.toBeInTheDocument()
-    expect(screen.getByTestId('symbols-distractor')).toHaveTextContent(String(rounds[0].distractors[0]))
 
-    for (const n of rounds[0].distractors) click(isOdd(n) ? /^Odd/ : /^Even/)
+    expect(rounds[0].quick).toHaveLength(QUICK_PER_ROUND)
+    for (const q of rounds[0].quick) {
+      expect(screen.getByTestId('symbols-distractor')).toHaveTextContent(String(q.n))
+      expect(screen.getByText(quickPrompt(q))).toBeInTheDocument()
+      const [left, right] = quickChoices(q)
+      expect(screen.getByRole('button', { name: left })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: right })).toBeInTheDocument()
+      answerQuick(q)
+    }
     expect(screen.getByText('Which number went with this symbol?')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: SYMBOLS[rounds[0].questions[0].symbol] })).toBeInTheDocument()
+  })
+
+  it('adds a time penalty for a wrong quick answer, but not a right one', () => {
+    start()
+    click('I’ve got them')
+    answerQuick(rounds[0].quick[0])
+    expect(screen.getByRole('timer')).not.toHaveTextContent(`+${MISTAKE_PENALTY_SECONDS}s`)
+    answerQuick(rounds[0].quick[1], { right: false })
+    expect(screen.getByRole('timer')).toHaveTextContent(`+${MISTAKE_PENALTY_SECONDS}s`)
+  })
+
+  it('takes the left and right arrow keys for the quick questions', () => {
+    start()
+    click('I’ve got them')
+    for (const q of rounds[0].quick) fireEvent.keyDown(window, { key: isLeftAnswer(q) ? 'ArrowLeft' : 'ArrowRight' })
+    expect(screen.getByText('Which number went with this symbol?')).toBeInTheDocument()
+    expect(screen.getByRole('timer')).not.toHaveTextContent(`+${MISTAKE_PENALTY_SECONDS}s`)
   })
 
   it('moves on from studying by itself once the time is up', () => {
@@ -540,8 +564,8 @@ describe('SymbolsGame', () => {
   it('saves accuracy, response time and points once every symbol is answered', () => {
     const { actions } = start()
     let asked = 0
-    for (const round of rounds) {
-      getToRecall(round)
+    for (const [i, round] of rounds.entries()) {
+      getToRecall(round, i === 1 ? [2] : [])
       for (const q of round.questions) recall(asked++ === 4 ? wrongNumber(q.number) : q.number)
     }
 
@@ -551,10 +575,21 @@ describe('SymbolsGame', () => {
     expect(result.stats[0]).toBe(`${QUESTION_COUNT - 1} of ${QUESTION_COUNT} remembered`)
     expect(result.stats[1]).toMatch(/^\d+\.\d\ds per answer$/)
     expect(result.stats).toContain('1 wrong answer')
-    expect(result.details).toMatchObject({ correct: QUESTION_COUNT - 1, wrong: 1, rounds: 4, maxPairs: 6, oddEvenRight: 12 })
+    expect(result.stats).toContain('1 wrong quick answer')
+    expect(result.stats).not.toContain('No mistakes')
+    const quickAsked = rounds.length * QUICK_PER_ROUND
+    expect(result.details).toMatchObject({
+      correct: QUESTION_COUNT - 1,
+      wrong: 1,
+      rounds: 4,
+      maxPairs: 6,
+      quickRight: quickAsked - 1,
+      quickWrong: 1,
+    })
     expect(result.details?.avgResponseMs).toBeGreaterThanOrEqual(0)
-    // durationSec includes the penalty; symbolsPoints adds it itself.
-    const clockSeconds = result.durationSec - MISTAKE_PENALTY_SECONDS
-    expect(result.points).toBe(symbolsPoints({ seconds: clockSeconds, wrongAnswers: 1 }))
+    // durationSec includes both penalties; symbolsPoints adds them itself.
+    const clockSeconds = result.durationSec - 2 * MISTAKE_PENALTY_SECONDS
+    expect(result.points).toBe(symbolsPoints({ seconds: clockSeconds, wrongAnswers: 1, wrongQuick: 1 }))
+    expect(result.points).toBeLessThan(symbolsPoints({ seconds: clockSeconds, wrongAnswers: 1 }))
   })
 })

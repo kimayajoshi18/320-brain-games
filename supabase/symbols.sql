@@ -17,10 +17,15 @@ insert into public.games (id, name, category, description, how_it_helps, daily_f
 select (select coalesce(max(id), 0) + 1 from public.games),
        'Symbols',
        'symbols',
-       'Memorize symbol and number pairs, answer an odd or even question, then recall the numbers.',
+       'Memorize symbol and number pairs, answer five quick number questions, then recall the numbers.',
        'Practices holding new pairs in mind through a distraction (short-term memory).',
        date '2026-11-28'
  where not exists (select 1 from public.games where category = 'symbols');
+
+-- The quick questions used to be odd-or-even only; keep an existing row's description current.
+update public.games
+   set description = 'Memorize symbol and number pairs, answer five quick number questions, then recall the numbers.'
+ where category = 'symbols';
 
 -- ---------- Streaks ----------
 
