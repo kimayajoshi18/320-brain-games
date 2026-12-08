@@ -1,6 +1,6 @@
 // Testing the points shared by all three games
 import { describe, expect, it } from 'vitest'
-import { colorsPoints, memoryPoints, numbersPoints, penaltySeconds, unfinishedPoints } from './scoring.ts'
+import { colorsPoints, MISTAKE_PENALTY_SECONDS, memoryPoints, numbersPoints, penaltySeconds, symbolsPoints, unfinishedPoints } from './scoring.ts'
 
 describe('penaltySeconds', () => {
   it('adds 3 seconds per mistake and 5 per hint', () => {
@@ -37,6 +37,28 @@ describe('memoryPoints and numbersPoints', () => {
   it('charge mistakes and hints the same way', () => {
     expect(memoryPoints({ seconds: 60, wrongPairs: 2, hints: 1 })).toBe(930 - 11 * 6)
     expect(numbersPoints({ seconds: 60, wrongEntries: 2, hints: 1 })).toBe(930 - 11 * 6)
+  })
+})
+
+describe('symbolsPoints', () => {
+  it('uses the same scale as the other games', () => {
+    expect(symbolsPoints({ seconds: 0 })).toBe(1290)
+    expect(symbolsPoints({ seconds: 60 })).toBe(930)
+    expect(symbolsPoints({ seconds: 90 })).toBe(750)
+  })
+
+  it('never goes below 750 for a finished game', () => {
+    expect(symbolsPoints({ seconds: 300 })).toBe(750)
+    expect(symbolsPoints({ seconds: 60, wrongAnswers: 18 })).toBe(750)
+  })
+
+  it('counts each wrong answer as 3 seconds', () => {
+    expect(symbolsPoints({ seconds: 60, wrongAnswers: 1 })).toBe(930 - MISTAKE_PENALTY_SECONDS * 6)
+    expect(symbolsPoints({ seconds: 60, wrongAnswers: 2 })).toBe(930 - 2 * MISTAKE_PENALTY_SECONDS * 6)
+  })
+
+  it('counts no wrong answers when none are given', () => {
+    expect(symbolsPoints({ seconds: 60 })).toBe(symbolsPoints({ seconds: 60, wrongAnswers: 0 }))
   })
 })
 
