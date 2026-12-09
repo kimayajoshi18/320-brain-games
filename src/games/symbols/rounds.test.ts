@@ -2,6 +2,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   createRounds,
+  DEFAULT_LEVELS,
+  MAX_PAIRS,
+  pairSchedule,
+  questionCount,
   digitSum,
   DIGITS,
   isLeftAnswer,
@@ -230,3 +234,23 @@ describe('summarize', () => {
   it('accepts an instant answer', () => {
     expect(summarize([{ correct: true, ms: 0 }])).toEqual({ correct: 1, wrong: 0, averageMs: 0, seconds: 0 })
   })
+
+describe('level config', () => {
+  it('generates the schedule from the config instead of a fixed list', () => {
+    expect(pairSchedule()).toEqual([3, 4, 5, 6])
+    expect(pairSchedule({ ...DEFAULT_LEVELS, rounds: 3, startPairs: 2, pairsStep: 2 })).toEqual([2, 4, 6])
+  })
+
+  it('never asks for more pairs than there are symbols or numbers', () => {
+    const config = { ...DEFAULT_LEVELS, rounds: 10, startPairs: 5, pairsStep: 3 }
+    expect(Math.max(...pairSchedule(config))).toBe(MAX_PAIRS)
+    expect(() => createRounds('big', config)).not.toThrow()
+  })
+
+  it('builds rounds and quick questions from a custom config', () => {
+    const rounds = createRounds('custom', { rounds: 2, startPairs: 4, pairsStep: 1, quickPerRound: 3 })
+    expect(rounds.map((r) => r.pairs.length)).toEqual([4, 5])
+    for (const r of rounds) expect(r.quick).toHaveLength(3)
+    expect(questionCount(rounds.map((r) => r.pairs.length))).toBe(9)
+  })
+})

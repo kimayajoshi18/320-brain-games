@@ -24,11 +24,38 @@ const GLYPHS = Object.keys(SYMBOLS) as Glyph[]
 /** The numbers a symbol can stand for. */
 export const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const
 
-/** Pairs to memorize in each round: start with 3 and add one each round. */
-export const PAIRS_PER_ROUND = [3, 4, 5, 6]
-export const QUESTION_COUNT = PAIRS_PER_ROUND.reduce((sum, n) => sum + n, 0)
+/** How a game's levels are laid out. Everything about the rounds is generated from this. */
+export interface LevelConfig {
+  /** How many rounds to play. */
+  rounds: number
+  /** Pairs to memorize in the first round. */
+  startPairs: number
+  /** Pairs added each round after the first. */
+  pairsStep: number
+  /** Quick questions between studying and recalling, each of a different kind. */
+  quickPerRound: number
+}
+
+/** Start with 3 pairs and add one each round, for 4 rounds. */
+export const DEFAULT_LEVELS: LevelConfig = { rounds: 4, startPairs: 3, pairsStep: 1, quickPerRound: 5 }
+
+/** The most pairs a round can hold: each needs its own symbol and its own number. */
+export const MAX_PAIRS = Math.min(GLYPHS.length, DIGITS.length)
+
+/** Pairs to memorize in each round, worked out from the config and kept within what the pools allow. */
+export function pairSchedule(config: LevelConfig = DEFAULT_LEVELS): number[] {
+  return Array.from({ length: Math.max(1, config.rounds) }, (_, i) =>
+    Math.min(MAX_PAIRS, Math.max(1, config.startPairs + i * config.pairsStep)),
+  )
+}
+
+/** Total recall questions in a game with this schedule (one per pair per round). */
+export const questionCount = (schedule: readonly number[]) => schedule.reduce((sum, n) => sum + n, 0)
+
+export const PAIRS_PER_ROUND = pairSchedule()
+export const QUESTION_COUNT = questionCount(PAIRS_PER_ROUND)
 /** Quick questions between studying and recalling, each of a different kind. */
-export const QUICK_PER_ROUND = 5
+export const QUICK_PER_ROUND = DEFAULT_LEVELS.quickPerRound
 
 export interface Pair {
   symbol: Glyph
@@ -132,13 +159,13 @@ function createQuick(rand: ReturnType<typeof createRandom>, kind: QuickKind): Qu
  * The rounds for one game. Each round draws different symbols and different numbers, so no two
  * symbols in a round share a number, and asks them back in a new order.
  */
-export function createRounds(seed: string): Round[] {
+export function createRounds(seed: string, config: LevelConfig = DEFAULT_LEVELS): Round[] {
   const rand = createRandom(seed)
-  return PAIRS_PER_ROUND.map((count) => {
+  return pairSchedule(config).map((count) => {
     const symbols = rand.shuffle(GLYPHS).slice(0, count)
     const numbers = rand.shuffle(DIGITS).slice(0, count)
     const pairs = symbols.map((symbol, i) => ({ symbol, number: numbers[i] }))
-    const kinds = rand.shuffle(QUICK_KINDS).slice(0, QUICK_PER_ROUND)
+    const kinds = rand.shuffle(QUICK_KINDS).slice(0, Math.min(config.quickPerRound, QUICK_KINDS.length))
     return {
       pairs,
       quick: kinds.map((kind) => createQuick(rand, kind)),

@@ -1,10 +1,10 @@
 // Testing how Memory Match deals its cards
 import { describe, expect, it } from 'vitest'
-import { cardCountForRound, columnsForCount, createDeck, deckSeed, LAST_ROUND, ROUND_CARDS, TOTAL_PAIRS } from './deck.ts'
+import { cardCountForRound, cardSchedule, columnsForCount, createDeck, deckSeed, LAST_ROUND, MAX_PAIRS, pairSchedule, ROUND_CARDS, TOTAL_PAIRS } from './deck.ts'
 
 describe('cardCountForRound', () => {
   it('adds cards each round, up to 16 in the last', () => {
-    expect([1, 2, 3, 4, 5].map(cardCountForRound)).toEqual([4, 6, 8, 12, 16])
+    expect([1, 2, 3, 4, 5].map((r) => cardCountForRound(r))).toEqual([4, 6, 8, 12, 16])
     expect(LAST_ROUND).toBe(5)
   })
 
@@ -55,5 +55,25 @@ describe('createDeck', () => {
     expect(createDeck(5, deckSeed('2026-11-23', 40, 5, true))).toEqual(a)
     expect(createDeck(5, deckSeed('2026-11-24', 3, 5, true))).not.toEqual(a)
     expect(createDeck(5, deckSeed('2026-11-23', 3, 5))).not.toEqual(a)
+  })
+})
+
+describe('level config', () => {
+  it('generates the default 2, 3, 4, 6, 8 pairs rather than reading a fixed list', () => {
+    expect(pairSchedule()).toEqual([2, 3, 4, 6, 8])
+  })
+
+  it('always grows, and never passes the symbols available', () => {
+    const slow = pairSchedule({ rounds: 4, startPairs: 2, growth: 1 })
+    expect(slow).toEqual([2, 3, 4, 5])
+    const big = pairSchedule({ rounds: 12, startPairs: 3, growth: 2 })
+    expect(Math.max(...big)).toBe(MAX_PAIRS)
+  })
+
+  it('deals decks for a custom config', () => {
+    const config = { rounds: 3, startPairs: 3, growth: 1.5 }
+    const sizes = [1, 2, 3].map((r) => createDeck(r, `c${r}`, config).length)
+    expect(sizes).toEqual(cardSchedule(config))
+    expect(cardCountForRound(9, config)).toBe(sizes[2])
   })
 })

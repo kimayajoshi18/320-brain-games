@@ -11,8 +11,7 @@ import {
   createRounds,
   DIGITS,
   isLeftAnswer,
-  PAIRS_PER_ROUND,
-  QUESTION_COUNT,
+  questionCount,
   quickChoices,
   quickPrompt,
   summarize,
@@ -64,6 +63,7 @@ export default function SymbolsGame() {
     return { heading, rounds: createRounds(seed) }
   })
   const { heading, rounds } = setup
+  const QUESTION_COUNT = questionCount(rounds.map((r) => r.pairs.length))
 
   const [roundIndex, setRoundIndex] = useState(0)
   const [phase, setPhase] = useState<Phase>('study')
@@ -149,8 +149,8 @@ export default function SymbolsGame() {
         details: {
           correct,
           wrong,
-          rounds: PAIRS_PER_ROUND.length,
-          maxPairs: PAIRS_PER_ROUND.at(-1)!,
+          rounds: rounds.length,
+          maxPairs: Math.max(...rounds.map((r) => r.pairs.length)),
           avgResponseMs: averageMs,
           quickRight,
           quickWrong,
