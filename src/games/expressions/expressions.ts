@@ -15,10 +15,70 @@ export interface Round {
   equal: boolean
 }
 
-/** Operators introduced per block: addition only, then subtraction, etc. */
-const OPS_PER_BLOCK: Op[][] = [['+'], ['+', '−'], ['+', '−', '×'], ['+', '−', '×', '÷']]
-export const BLOCK_SIZE = 5
-export const ROUND_COUNT = OPS_PER_BLOCK.length * BLOCK_SIZE
+/** Smallest and largest whole number, both included. */
+export type Span = readonly [min: number, max: number]
+
+/**
+ * Everything that sets how hard the rounds are. The generator works from this alone, so a new
+ * level is a new entry in DIFFICULTIES, not new code.
+ */
+export interface Difficulty {
+  /** The operators each block of rounds uses, in order; later blocks usually add harder ones. */
+  blocks: readonly (readonly Op[])[]
+  roundsPerBlock: number
+  /**
+   * The numbers each operator uses. For + and × the two spans are the operands. For − they are
+   * the operands too, and the second is never more than the first, so no answer is negative. For ÷
+   * they are the divisor and the answer, so every division comes out whole.
+   */
+  numbers: Readonly<Record<Op, readonly [Span, Span]>>
+}
+
+export const DIFFICULTIES = {
+  easy: {
+    blocks: [['+'], ['+', '−'], ['+', '−'], ['+', '−', '×']],
+    roundsPerBlock: 5,
+    numbers: {
+      '+': [[1, 10], [1, 10]],
+      '−': [[2, 10], [1, 10]],
+      '×': [[2, 5], [2, 5]],
+      '÷': [[2, 5], [1, 5]],
+    },
+  },
+  // The game as it was first designed.
+  standard: {
+    blocks: [['+'], ['+', '−'], ['+', '−', '×'], ['+', '−', '×', '÷']],
+    roundsPerBlock: 5,
+    numbers: {
+      '+': [[1, 20], [1, 20]],
+      '−': [[2, 20], [1, 20]],
+      '×': [[2, 12], [2, 12]],
+      '÷': [[2, 9], [1, 12]],
+    },
+  },
+  hard: {
+    blocks: [['+', '−'], ['+', '−', '×'], ['×', '÷'], ['+', '−', '×', '÷']],
+    roundsPerBlock: 5,
+    numbers: {
+      '+': [[10, 50], [10, 50]],
+      '−': [[20, 60], [5, 60]],
+      '×': [[3, 15], [3, 15]],
+      '÷': [[3, 12], [2, 15]],
+    },
+  },
+} as const satisfies Record<string, Difficulty>
+
+export type Level = keyof typeof DIFFICULTIES
+
+/** The level the game uses. */
+export const DEFAULT_DIFFICULTY: Difficulty = DIFFICULTIES.standard
+
+export function roundCount(difficulty: Difficulty = DEFAULT_DIFFICULTY): number {
+  return difficulty.blocks.length * difficulty.roundsPerBlock
+}
+
+export const BLOCK_SIZE = DEFAULT_DIFFICULTY.roundsPerBlock
+export const ROUND_COUNT = roundCount()
 
 function evaluate(a: number, op: Op, b: number): number {
   switch (op) {
@@ -29,70 +89,83 @@ function evaluate(a: number, op: Op, b: number): number {
   }
 }
 
-function makeExpression(rand: ReturnType<typeof createRandom>, ops: Op[]): Expression {
-  const op = rand.pick(ops)
-  let a: number, b: number
-  if (op === '÷') {
-    b = rand.int(2, 9)
-    const quotient = rand.int(1, 12)
-    a = b * quotient
-  } else if (op === '×') {
-    a = rand.int(2, 12)
-    b = rand.int(2, 12)
-  } else if (op === '−') {
-    a = rand.int(2, 20)
-    b = rand.int(1, a)
-  } else {
-    a = rand.int(1, 20)
-    b = rand.int(1, 20)
-  }
-  return { a, op, b, value: evaluate(a, op, b) }
+function range([min, max]: Span): number[] {
+  return Array.from({ length: Math.max(0, max - min + 1) }, (_, i) => min + i)
 }
 
-function makeUnequalPair(rand: ReturnType<typeof createRandom>, ops: Op[]): [Expression, Expression] {
-  const left = makeExpression(rand, ops)
-  let right: Expression
-  do {
-    right = makeExpression(rand, ops)
-  } while (right.value === left.value)
-  return [left, right]
+/** Every expression `op` can make with the difficulty's numbers. */
+export function expressionsFor(op: Op, difficulty: Difficulty = DEFAULT_DIFFICULTY): Expression[] {
+  const [first, second] = difficulty.numbers[op]
+  const pairs: [number, number][] =
+    op === '÷'
+      ? range(first).flatMap((divisor) => range(second).map((answer): [number, number] => [divisor * answer, divisor]))
+      : range(first).flatMap((a) =>
+          range(second)
+            .filter((b) => op !== '−' || b <= a)
+            .map((b): [number, number] => [a, b]),
+        )
+  return pairs.map(([a, b]) => ({ a, op, b, value: evaluate(a, op, b) }))
 }
 
 /** The same expression, or the same one with the operands swapped for + and ×. */
-function sameExpression(x: Expression, y: Expression): boolean {
+export function sameExpression(x: Expression, y: Expression): boolean {
   if (x.op !== y.op) return false
   if (x.a === y.a && x.b === y.b) return true
   return (x.op === '+' || x.op === '×') && x.a === y.b && x.b === y.a
 }
 
-// Every block allows +, so this pair is always a valid fallback.
-const FALLBACK_EQUAL: [Expression, Expression] = [
-  { a: 3, op: '+', b: 4, value: 7 },
-  { a: 5, op: '+', b: 2, value: 7 },
-]
+type Random = ReturnType<typeof createRandom>
 
-function makeEqualPair(rand: ReturnType<typeof createRandom>, ops: Op[]): [Expression, Expression] {
-  for (let tries = 0; tries < 200; tries++) {
-    const left = makeExpression(rand, ops)
-    for (let attempts = 0; attempts < 50; attempts++) {
-      const right = makeExpression(rand, ops)
-      if (right.value === left.value && !sameExpression(left, right)) return [left, right]
-    }
-  }
-  return FALLBACK_EQUAL
+/** Picks an operator at random, then one of its expressions, so each operator comes up equally often. */
+function pickByOp(rand: Random, choices: Expression[]): Expression {
+  const ops = [...new Set(choices.map((e) => e.op))]
+  const op = rand.pick(ops)
+  return rand.pick(choices.filter((e) => e.op === op))
 }
 
-export function createRounds(seed: string): Round[] {
+/** The expressions one block can use, and for each, the different expressions with the same value. */
+function blockPool(ops: readonly Op[], difficulty: Difficulty) {
+  const all = ops.flatMap((op) => expressionsFor(op, difficulty))
+  const byValue = new Map<number, Expression[]>()
+  for (const e of all) byValue.set(e.value, [...(byValue.get(e.value) ?? []), e])
+  const partners = (e: Expression) => (byValue.get(e.value) ?? []).filter((other) => !sameExpression(e, other))
+  return { all, partners, withPartner: all.filter((e) => partners(e).length > 0) }
+}
+
+/**
+ * How many equal rounds each block gets: half of all rounds are equal, spread as evenly as the
+ * blocks allow, with the extra ones going to blocks picked at random.
+ */
+function equalCounts(rand: Random, blocks: number, perBlock: number): number[] {
+  const equal = Math.floor((blocks * perBlock) / 2)
+  const base = Math.floor(equal / blocks)
+  const extra = new Set(rand.shuffle(range([0, blocks - 1])).slice(0, equal - base * blocks))
+  return range([0, blocks - 1]).map((block) => base + (extra.has(block) ? 1 : 0))
+}
+
+export function createRounds(seed: string, difficulty: Difficulty = DEFAULT_DIFFICULTY): Round[] {
   const rand = createRandom(seed)
+  const counts = equalCounts(rand, difficulty.blocks.length, difficulty.roundsPerBlock)
   const rounds: Round[] = []
-  // Two blocks get 2 equal pairs and two get 3, in a random order, so exactly half the rounds are equal.
-  const equalCounts = rand.shuffle(OPS_PER_BLOCK.map((_, i) => (i % 2 === 0 ? 2 : 3)))
-  for (const [block, ops] of OPS_PER_BLOCK.entries()) {
-    const equalCount = equalCounts[block]
-    const kinds = rand.shuffle(Array.from({ length: BLOCK_SIZE }, (_, i) => i < equalCount))
+
+  for (const [block, ops] of difficulty.blocks.entries()) {
+    const pool = blockPool(ops, difficulty)
+    if (pool.withPartner.length === 0) {
+      throw new Error(`Block ${block + 1} (${ops.join(' ')}) has no two different expressions with the same value`)
+    }
+    if (new Set(pool.all.map((e) => e.value)).size < 2) {
+      throw new Error(`Block ${block + 1} (${ops.join(' ')}) has no two expressions with different values`)
+    }
+    const kinds = rand.shuffle(range([1, difficulty.roundsPerBlock]).map((i) => i <= counts[block]))
     for (const isEqual of kinds) {
-      const [left, right] = isEqual ? makeEqualPair(rand, ops) : makeUnequalPair(rand, ops)
-      rounds.push({ left, right, equal: left.value === right.value })
+      if (isEqual) {
+        const left = pickByOp(rand, pool.withPartner)
+        rounds.push({ left, right: pickByOp(rand, pool.partners(left)), equal: true })
+      } else {
+        const left = pickByOp(rand, pool.all)
+        const right = pickByOp(rand, pool.all.filter((e) => e.value !== left.value))
+        rounds.push({ left, right, equal: false })
+      }
     }
   }
   return rounds
