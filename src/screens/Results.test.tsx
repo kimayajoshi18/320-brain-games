@@ -33,7 +33,7 @@ describe('Results', () => {
 
     expect(screen.getByRole('heading', { name: '930 points' })).toBeInTheDocument()
     expect(screen.getByText('New personal best')).toBeInTheDocument()
-    expect(screen.getByText('1 of 4 today')).toBeInTheDocument()
+    expect(screen.getByText('1 of 3 today')).toBeInTheDocument()
     expect(screen.getAllByText('5/5 found').length).toBeGreaterThan(0)
   })
 
@@ -51,7 +51,7 @@ describe('Results', () => {
     for (const id of dailyGames(TODAY)) state = recordResult(state, makeResult(id))
     renderResults(state)
 
-    expect(screen.getByText(/All 4 done/)).toHaveTextContent('Your streak is now 1 day.')
+    expect(screen.getByText(/All 3 done/)).toHaveTextContent('Your streak is now 1 day.')
     expect(screen.queryByRole('button', { name: 'Next game' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Back to today' }))

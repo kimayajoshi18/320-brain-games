@@ -2,10 +2,10 @@ import { Link, useNavigate } from 'react-router'
 import GameArt from '../components/GameArt.tsx'
 import MainShell from '../components/MainShell.tsx'
 import WeekBar from '../components/WeekBar.tsx'
-import { GAMES, type GameId } from '../data/games.ts'
-import { formatNumber, plural } from '../lib/format.ts'
+import { GAMES, type CategoryId } from '../data/games.ts'
+import { plural } from '../lib/format.ts'
 import { useAppState } from '../state/context.ts'
-import { currentStreak, dailyCount, dailyDoneCount, dailyOrder, nextDailyGame, weekCells } from '../state/store.ts'
+import { categoryDone, currentStreak, dailyCount, dailyDoneCount, dailyOrder, nextDailyGame, weekCells } from '../state/store.ts'
 import './Home.css'
 
 export default function Home() {
@@ -18,11 +18,10 @@ export default function Home() {
   const total = dailyCount(state)
   const streak = currentStreak(state)
   const week = weekCells(state)
-  const upcoming = order.filter((id) => !state.todayResults[id] && id !== next)
+  const upcoming = order.filter((id) => !categoryDone(state, id) && id !== next)
 
-  const status = (id: GameId) => {
-    const result = state.todayResults[id]
-    if (result) return { kind: 'done' as const, text: `${formatNumber(result.points)} pts` }
+  const status = (id: CategoryId) => {
+    if (categoryDone(state, id)) return { kind: 'done' as const, text: '' }
     if (id === next) return { kind: 'next' as const, text: '' }
     return { kind: 'upcoming' as const, text: upcoming.indexOf(id) === 0 ? 'Up next' : 'After that' }
   }

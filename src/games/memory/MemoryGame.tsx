@@ -23,7 +23,7 @@ export default function MemoryGame() {
   const [heading] = useState(() => gameHeading(state, 'memory'))
 
   const [round, setRound] = useState(1)
-  const [deck, setDeck] = useState<Card[]>(() => createDeck(1, deckSeed(state.today, state.gamesPlayed, 1)))
+  const [deck, setDeck] = useState<Card[]>(() => createDeck(1, deckSeed(state.today, state.gamesPlayed, 1, heading.daily)))
   const [flipped, setFlipped] = useState<number[]>([])
   const [matched, setMatched] = useState<Set<number>>(new Set())
   const [moves, setMoves] = useState(0)
@@ -120,14 +120,14 @@ export default function MemoryGame() {
     (nextRound: number) => {
       clearPendingTimeouts()
       setRound(nextRound)
-      setDeck(createDeck(nextRound, deckSeed(state.today, state.gamesPlayed, nextRound)))
+      setDeck(createDeck(nextRound, deckSeed(state.today, state.gamesPlayed, nextRound, heading.daily)))
       setFlipped([])
       setMatched(new Set())
       setMoves(0)
       setLocked(false)
       setRoundComplete(false)
     },
-    [state.today, state.gamesPlayed, clearPendingTimeouts],
+    [state.today, state.gamesPlayed, heading.daily, clearPendingTimeouts],
   )
 
   const handleCardClick = (cardIndex: number) => {
@@ -172,7 +172,7 @@ export default function MemoryGame() {
     gameOverRef.current = false
     setGameOver(false)
     setRound(1)
-    setDeck(createDeck(1, `${deckSeed(state.today, state.gamesPlayed, 1)}:restart:${Date.now()}`))
+    setDeck(createDeck(1, `${deckSeed(state.today, state.gamesPlayed, 1, heading.daily)}:restart:${Date.now()}`))
     setFlipped([])
     setMatched(new Set())
     setMoves(0)

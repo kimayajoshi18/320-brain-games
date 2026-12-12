@@ -37,7 +37,7 @@
   color: var(--muted);
 }
 
-/* The pairs, the odd-or-even number and the asked symbol all sit on one card; its rule turns
+/* The pairs, the quick-question number and the asked symbol all sit on one card; its rule turns
    green or red for a moment after each answer. */
 .symbols-card {
   position: relative;

@@ -52,6 +52,11 @@ describe('fetchLeaderboard', () => {
     ])
   })
 
+  it('returns no rows, not a crash, when the database replies with nothing', async () => {
+    db.reply = { data: null, error: null }
+    expect(await fetchLeaderboard('all', 'week', false)).toEqual([])
+  })
+
   it('returns null when the database refuses', async () => {
     db.reply = { data: null, error: { message: 'permission denied' } }
     expect(await fetchLeaderboard('all', 'week', false)).toBeNull()
@@ -64,6 +69,11 @@ describe('fetchFriendRequests', () => {
     db.reply = { data: [{ requester_id: 'u-grace', display_name: 'Grace' }], error: null }
     expect(await fetchFriendRequests()).toEqual([{ requesterId: 'u-grace', name: 'Grace' }])
     expect(db.calls).toEqual([['rpc', 'puzzlr_friend_requests', undefined]])
+  })
+
+  it('returns no requests when the database replies with nothing', async () => {
+    db.reply = { data: null, error: null }
+    expect(await fetchFriendRequests()).toEqual([])
   })
 
   it('returns no requests on an error', async () => {

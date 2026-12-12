@@ -10,7 +10,7 @@ import { createDeck, deckSeed, LAST_ROUND, TIME_LIMIT, TOTAL_PAIRS, type Card } 
 import MemoryGame, { MISMATCH_MS, ROUND_PAUSE_MS } from './MemoryGame.tsx'
 
 // A fresh guest has played no games, so the decks can be rebuilt from the seed.
-const deckFor = (round: number) => createDeck(round, deckSeed(TODAY, 0, round))
+const deckFor = (round: number) => createDeck(round, deckSeed(TODAY, 0, round, true))
 
 function start() {
   return renderWithApp(

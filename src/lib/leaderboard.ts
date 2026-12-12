@@ -30,7 +30,7 @@ export async function fetchLeaderboard(game: GameId | 'all', period: Period, fri
     console.error('Could not load the leaderboard:', error.message)
     return null
   }
-  return (data as { display_name: string; score: number; rank: number; is_you: boolean }[]).map((r) => ({
+  return ((data ?? []) as { display_name: string; score: number; rank: number; is_you: boolean }[]).map((r) => ({
     name: r.display_name,
     score: r.score,
     rank: r.rank,
@@ -53,7 +53,7 @@ export async function fetchFriendRequests(): Promise<FriendRequest[]> {
     console.error('Could not load friend requests:', error.message)
     return []
   }
-  return (data as { requester_id: string; display_name: string }[]).map((r) => ({ requesterId: r.requester_id, name: r.display_name }))
+  return ((data ?? []) as { requester_id: string; display_name: string }[]).map((r) => ({ requesterId: r.requester_id, name: r.display_name }))
 }
 
 /** Accepts a request sent by `requesterId`, or turns it down by deleting it. Row level security limits this to requests sent to you. */

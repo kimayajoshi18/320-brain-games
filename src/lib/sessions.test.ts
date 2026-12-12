@@ -56,6 +56,22 @@ beforeEach(() => {
   ]
 })
 
+describe('stamp', () => {
+  it('gives a result an id and the day it finished, even where crypto.randomUUID is missing', async () => {
+    const { stamp } = await load()
+    const original = crypto.randomUUID
+    Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true })
+    try {
+      const a = stamp(makeResult('memory', 900, { finishedAt: '2026-11-23T15:00:00.000Z' }))
+      const b = stamp(makeResult('memory', 900, { finishedAt: '2026-11-23T15:00:00.000Z' }))
+      expect(a.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+      expect(a.id).not.toBe(b.id)
+    } finally {
+      Object.defineProperty(crypto, 'randomUUID', { value: original, configurable: true })
+    }
+  })
+})
+
 describe('flushPending', () => {
   it('uploads a Color & Word game with its correct, wrong and response time in details', async () => {
     const { flushPending, queueResults } = await load()

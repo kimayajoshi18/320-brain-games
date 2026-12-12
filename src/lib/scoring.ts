@@ -50,9 +50,13 @@ export function colorWordPoints({ seconds, wrongAnswers = 0 }: Round & { wrongAn
 }
 
 /**
- * Symbol Recall: every symbol asked, wrong numbers are the mistakes. `seconds` is the time spent
- * answering only; studying and the odd-or-even task aren't timed.
+ * Symbol Recall: every symbol asked, wrong numbers and wrong quick answers are the mistakes.
+ * `seconds` is the time spent answering symbols only; studying and the quick questions aren't timed.
  */
-export function symbolsPoints({ seconds, wrongAnswers = 0 }: Round & { wrongAnswers?: number }): number {
-  return points({ seconds, mistakes: wrongAnswers })
+export function symbolsPoints({
+  seconds,
+  wrongAnswers = 0,
+  wrongQuick = 0,
+}: Round & { wrongAnswers?: number; wrongQuick?: number }): number {
+  return points({ seconds, mistakes: wrongAnswers + wrongQuick })
 }

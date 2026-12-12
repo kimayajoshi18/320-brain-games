@@ -30,7 +30,9 @@ export default function Friends() {
   const [range, setRange] = useState<Period>('week')
   const [game, setGame] = useState<GameId | 'all'>('all')
   const [friendsOnly, setFriendsOnly] = useState(true)
-  const [board, setBoard] = useState<LeaderboardRow[] | null>(null)
+  /** The last leaderboard loaded, with the filters it was loaded for. Rows are null when it could not be loaded. */
+  const [loaded, setLoaded] = useState<{ query: string; rows: LeaderboardRow[] | null } | null>(null)
+  const query = `${game}|${range}|${friendsOnly}`
   const [requests, setRequests] = useState<FriendRequest[]>([])
   const [email, setEmail] = useState('')
   const [inviteStatus, setInviteStatus] = useState<string | null>(null)
@@ -39,11 +41,11 @@ export default function Friends() {
   useEffect(() => {
     if (isGuest || !supabase) return
     let current = true
-    void fetchLeaderboard(game, range, friendsOnly).then((rows) => current && setBoard(rows))
+    void fetchLeaderboard(game, range, friendsOnly).then((rows) => current && setLoaded({ query, rows }))
     return () => {
       current = false
     }
-  }, [isGuest, game, range, friendsOnly])
+  }, [isGuest, game, range, friendsOnly, query])
 
   useEffect(() => {
     if (isGuest || !supabase) return
@@ -67,7 +69,10 @@ export default function Friends() {
     )
   }
 
-  const rows = board ?? []
+  const loading = Boolean(supabase) && loaded?.query !== query
+  const board = loading ? null : (loaded?.rows ?? null)
+  // Rows from the previous filters stay up while the new ones load.
+  const rows = loaded?.rows ?? []
 
   const addFriend = async (event: FormEvent) => {
     event.preventDefault()
@@ -83,9 +88,12 @@ export default function Friends() {
   }
 
   const answer = async (request: FriendRequest, accept: boolean) => {
-    if (!(await answerFriendRequest(request.requesterId, accept))) return
+    if (!(await answerFriendRequest(request.requesterId, accept))) {
+      setInviteStatus('Could not update that request. Try again.')
+      return
+    }
     setRequests((current) => current.filter((r) => r.requesterId !== request.requesterId))
-    if (accept) void fetchLeaderboard(game, range, friendsOnly).then(setBoard)
+    if (accept) void fetchLeaderboard(game, range, friendsOnly).then((rows) => setLoaded({ query, rows }))
   }
 
   const copyLink = async () => {
@@ -170,8 +178,9 @@ export default function Friends() {
               </li>
             ))}
           </ol>
-          {board === null && <p className="friends-note">The leaderboard is not available right now.</p>}
-          {board !== null && rows.length === 0 && <p className="friends-note">No scores yet for this period.</p>}
+          {loading && <p className="friends-note" role="status">Loading the leaderboard...</p>}
+          {!loading && board === null && <p className="friends-note">The leaderboard is not available right now.</p>}
+          {!loading && board !== null && rows.length === 0 && <p className="friends-note">No scores yet for this period.</p>}
           <p className="friends-note">Ranked by each player's best single-game score. Weeks start on Monday and months on the 1st (UTC).</p>
           {inviteStatus && (
             <p className="friends-note mobile-only" role="status">
